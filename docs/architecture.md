@@ -22,7 +22,7 @@ Unlike standard conversational agents that emit uncontrolled text, this system e
 |                    FastAPI Backend Core                     |
 |  - Auth & RBAC (Requester, Reviewer, Approver, Admin)       |
 |  - Ingestion (PDF / DOCX structure-aware parsing)           |
-|  - Storage Engine (S3 / Local Encrypted Vault)              |
+|  - Storage Engine (Local Filesystem / Supabase Storage Free)|
 |  - Citation & Integrity Evaluator                           |
 |  - Versioning & Immutable Hash Service                      |
 |  - Append-Only Audit Logging                                |

@@ -1,0 +1,19 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local uploaded/exported documents
+storage/
+
+# Python & test caches
+__pycache__/
+*.py[cod]
+venv/
+.pytest_cache/
+
+# Frontend build & packages
+node_modules/
+.next/

@@ -64,7 +64,7 @@ CREATE TABLE IF NOT EXISTS sources (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Source chunks for retrieval
+-- Source chunks for retrieval (384-dim for local SentenceTransformer all-MiniLM-L6-v2)
 CREATE TABLE IF NOT EXISTS source_chunks (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
@@ -73,7 +73,7 @@ CREATE TABLE IF NOT EXISTS source_chunks (
     content TEXT NOT NULL,
     page_number INTEGER,
     metadata JSONB NOT NULL DEFAULT '{}',
-    embedding VECTOR(1536),
+    embedding VECTOR(384),
     UNIQUE (source_id, chunk_index)
 );
 

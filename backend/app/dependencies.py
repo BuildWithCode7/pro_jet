@@ -1,24 +1,27 @@
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Annotated, Generator
+from typing import Annotated
+
+import httpx
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
+from langgraph.checkpoint.memory import MemorySaver
 from passlib.context import CryptContext
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from langgraph.checkpoint.memory import MemorySaver
 
+from app.agents.graph import build_graph
+from app.agents.nodes import AgentNodes
 from app.config import get_settings
 from app.database import get_db
-from app.models.user import User, Organization
+from app.llm.base import LLMService
+from app.models.user import Organization, User
+from app.services.audit import AuditService
+from app.services.embeddings import EmbeddingService, get_embedding_service
+from app.services.ingestion import IngestionService
 from app.services.storage import StorageService
 from app.services.versioning import VersionService
-from app.services.audit import AuditService
-from app.services.ingestion import IngestionService
-from app.llm.base import LLMService
-from app.agents.nodes import AgentNodes
-from app.agents.graph import build_graph
 
 settings = get_settings()
 
@@ -28,39 +31,124 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login", auto_error=F
 # Global in-memory checkpointer for dev/test orchestration
 global_memory_checkpointer = MemorySaver()
 
+
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     if not hashed_password:
-        return True  # For dev mock users
+        return False
     return pwd_context.verify(plain_password, hashed_password)
+
 
 def get_password_hash(password: str) -> str:
     return pwd_context.hash(password)
 
+
 def create_access_token(data: dict, expires_delta: timedelta | None = None) -> str:
     to_encode = data.copy()
-    expire = datetime.now(timezone.utc) + (expires_delta or timedelta(minutes=settings.JWT_EXPIRATION_MINUTES))
+    expire = datetime.now(timezone.utc) + (
+        expires_delta or timedelta(minutes=settings.JWT_EXPIRATION_MINUTES)
+    )
     to_encode.update({"exp": expire})
     return jwt.encode(to_encode, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
 
+
+async def _verify_supabase_token(token: str) -> str:
+    """
+    Validate a Supabase Auth JWT and return the verified user email.
+    Never trusts client-supplied role or organization_id claims directly;
+    downstream lookup resolves the authoritative local User record.
+    """
+    if settings.SUPABASE_JWT_SECRET:
+        try:
+            payload = jwt.decode(
+                token,
+                settings.SUPABASE_JWT_SECRET,
+                algorithms=["HS256"],
+                audience="authenticated",
+            )
+            email = payload.get("email")
+            if email:
+                return email
+        except JWTError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired Supabase token",
+            ) from exc
+
+    if settings.SUPABASE_URL and settings.SUPABASE_ANON_KEY:
+        url = f"{settings.SUPABASE_URL.rstrip('/')}/auth/v1/user"
+        headers = {
+            "apikey": settings.SUPABASE_ANON_KEY,
+            "Authorization": f"Bearer {token}",
+        }
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.get(url, headers=headers)
+        if resp.status_code == 200:
+            email = resp.json().get("email")
+            if email:
+                return email
+
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Supabase token verification failed",
+    )
+
+
 async def get_current_user(
     token: Annotated[str | None, Depends(oauth2_scheme)] = None,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ) -> User:
-    """Authenticate JWT bearer token or return default demo user if unauthenticated in dev."""
+    """
+    Authenticate bearer token using configured AUTH_PROVIDER ('local' JWT or 'supabase').
+    Never trusts user-provided organization IDs without backend DB authorization.
+    """
     if token:
-        try:
-            payload = jwt.decode(token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM])
-            user_id: str = payload.get("sub")
-            if user_id:
-                query = select(User).where(User.id == uuid.UUID(user_id))
-                res = await db.execute(query)
-                user = res.scalar_one_or_none()
-                if user:
-                    return user
-        except JWTError:
-            pass
+        if settings.AUTH_PROVIDER.lower() == "supabase":
+            email = await _verify_supabase_token(token)
+            res = await db.execute(
+                select(User).where(User.email == email, User.is_active.is_(True))
+            )
+            user = res.scalar_one_or_none()
+            if not user:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Authenticated Supabase user is not provisioned in an organization",
+                )
+            return user
 
-    # Development auto-provisioned demo user fallback
+        # Local JWT verification
+        try:
+            payload = jwt.decode(
+                token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM]
+            )
+            user_id: str | None = payload.get("sub")
+            if not user_id:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Invalid token payload",
+                )
+            res = await db.execute(
+                select(User).where(User.id == uuid.UUID(user_id), User.is_active.is_(True))
+            )
+            user = res.scalar_one_or_none()
+            if not user:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="User not found or inactive",
+                )
+            return user
+        except (JWTError, ValueError) as exc:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired authentication token",
+            ) from exc
+
+    # Unauthenticated auto-provisioned dev fallback ONLY when explicitly enabled in development
+    if not (settings.APP_ENV == "development" and settings.ALLOW_DEV_AUTO_AUTH):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required",
+        )
+
     default_org_q = select(Organization).limit(1)
     res = await db.execute(default_org_q)
     org = res.scalar_one_or_none()
@@ -77,7 +165,7 @@ async def get_current_user(
             organization_id=org.id,
             email="approver@nexora.example.com",
             full_name="Sarah Jenkins (Approver & Architect)",
-            role="approver"
+            role="approver",
         )
         db.add(user)
         await db.commit()
@@ -85,41 +173,59 @@ async def get_current_user(
 
     return user
 
+
 def require_role(allowed_roles: list[str]):
     def role_checker(current_user: User = Depends(get_current_user)):
         if current_user.role not in allowed_roles and current_user.role != "admin":
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Operation requires one of roles: {allowed_roles}. Current: {current_user.role}"
+                detail=f"Operation requires one of roles: {allowed_roles}. Current: {current_user.role}",
             )
         return current_user
+
     return role_checker
+
 
 def get_storage_service() -> StorageService:
     return StorageService()
 
-def get_version_service(storage: StorageService = Depends(get_storage_service)) -> VersionService:
+
+def get_version_service(
+    storage: StorageService = Depends(get_storage_service),
+) -> VersionService:
     return VersionService(storage_service=storage)
+
 
 def get_audit_service() -> AuditService:
     return AuditService()
 
-def get_ingestion_service(storage: StorageService = Depends(get_storage_service)) -> IngestionService:
-    return IngestionService(storage_service=storage)
+
+def get_embedder() -> EmbeddingService:
+    return get_embedding_service()
+
+
+def get_ingestion_service(
+    storage: StorageService = Depends(get_storage_service),
+    embedder: EmbeddingService = Depends(get_embedder),
+) -> IngestionService:
+    return IngestionService(storage_service=storage, embedder_func=embedder)
+
 
 def get_llm_service() -> LLMService:
     return LLMService()
 
+
 def get_graph(
     db: AsyncSession = Depends(get_db),
     llm: LLMService = Depends(get_llm_service),
+    embedder: EmbeddingService = Depends(get_embedder),
     version_service: VersionService = Depends(get_version_service),
     audit_service: AuditService = Depends(get_audit_service),
 ):
-    nodes = AgentNodes(db=db, llm=llm)
+    nodes = AgentNodes(db=db, llm=llm, embedder=embedder)
     return build_graph(
         nodes=nodes,
         version_service=version_service,
         audit_service=audit_service,
-        checkpointer=global_memory_checkpointer
+        checkpointer=global_memory_checkpointer,
     )

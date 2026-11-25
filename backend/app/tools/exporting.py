@@ -1,18 +1,77 @@
-import os
+import shutil
+import subprocess
 from pathlib import Path
 from typing import Any
+
 from docx import Document
-from docx.shared import Inches, Pt, RGBColor
-from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.enum.table import WD_TABLE_ALIGNMENT
-from docx.oxml import OxmlElement, parse_xml
-from docx.oxml.ns import nsdecls, qn
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml import parse_xml
+from docx.oxml.ns import nsdecls
+from docx.shared import Inches, Pt, RGBColor
+
 
 def set_cell_background(cell, fill_hex: str):
     """Set background color of a table cell."""
     tc_pr = cell._tc.get_or_add_tcPr()
     shd = parse_xml(f'<w:shd {nsdecls("w")} w:fill="{fill_hex}"/>')
     tc_pr.append(shd)
+
+
+def _find_libreoffice_binary() -> str | None:
+    """Locate LibreOffice headless CLI on PATH or standard install paths."""
+    for candidate in ("soffice", "libreoffice"):
+        found = shutil.which(candidate)
+        if found:
+            return found
+
+    windows_defaults = [
+        Path(r"C:\Program Files\LibreOffice\program\soffice.exe"),
+        Path(r"C:\Program Files (x86)\LibreOffice\program\soffice.exe"),
+    ]
+    for p in windows_defaults:
+        if p.exists():
+            return str(p)
+    return None
+
+
+def export_pdf_from_docx(docx_path: str, output_dir: str | None = None) -> str:
+    """
+    Convert a generated DOCX file to PDF using free local LibreOffice headless.
+    Preserves corporate templates, headers, footers, tables, and page numbering.
+    """
+    src = Path(docx_path)
+    if not src.exists():
+        raise FileNotFoundError(f"Source DOCX does not exist: {docx_path}")
+
+    soffice = _find_libreoffice_binary()
+    if not soffice:
+        raise RuntimeError(
+            "LibreOffice headless ('soffice' / 'libreoffice') is not installed. "
+            "Install LibreOffice to enable DOCX-to-PDF export."
+        )
+
+    target_dir = Path(output_dir) if output_dir else src.parent
+    target_dir.mkdir(parents=True, exist_ok=True)
+
+    cmd = [
+        soffice,
+        "--headless",
+        "--convert-to",
+        "pdf",
+        "--outdir",
+        str(target_dir),
+        str(src),
+    ]
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+    pdf_path = target_dir / f"{src.stem}.pdf"
+    if proc.returncode != 0 or not pdf_path.exists():
+        raise RuntimeError(
+            f"LibreOffice PDF conversion failed (exit={proc.returncode}): "
+            f"{proc.stderr or proc.stdout}"
+        )
+    return str(pdf_path)
+
 
 def export_docx(
     title: str,
@@ -150,7 +209,7 @@ def export_docx(
             row_cells = cit_table.add_row().cells
             row_cells[0].paragraphs[0].add_run(cit.get("claim_id", "N/A"))
             row_cells[1].paragraphs[0].add_run(cit.get("text", cit.get("quoted_evidence", "")))
-            
+
             status = cit.get("status", "verified")
             status_desc = f"Status: {status.upper()}"
             if cit.get("evidence_chunk_ids"):

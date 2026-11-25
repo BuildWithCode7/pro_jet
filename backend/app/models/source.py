@@ -4,11 +4,14 @@ from typing import Any
 from sqlalchemy import String, Integer, DateTime, ForeignKey, JSON, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+from app.config import get_settings
 from app.database import Base
+
+settings = get_settings()
 
 try:
     from pgvector.sqlalchemy import Vector
-    VECTOR_TYPE = Vector(1536)
+    VECTOR_TYPE = Vector(settings.EMBEDDING_DIM)
 except ImportError:
     from sqlalchemy import JSON as VectorFallback
     VECTOR_TYPE = VectorFallback()

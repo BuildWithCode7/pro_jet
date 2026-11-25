@@ -34,6 +34,17 @@ services:
       timeout: 5s
       retries: 5
 
+  # Optional local Ollama container (run with: docker compose --profile local-llm up -d)
+  # Or use host-installed Ollama via OLLAMA_BASE_URL=http://host.docker.internal:11434
+  ollama:
+    image: ollama/ollama:latest
+    container_name: docops-ollama
+    profiles: ["local-llm"]
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+
   backend:
     build:
       context: ../backend
@@ -42,12 +53,21 @@ services:
     restart: always
     environment:
       - APP_ENV=development
-      - DATABASE_URL=postgresql+psycopg://postgres:postgres@postgres:5432/docops
+      - DATABASE_URL=${DATABASE_URL:-postgresql+psycopg://postgres:postgres@postgres:5432/docops}
       - REDIS_URL=redis://redis:6379/0
-      - OPENAI_API_KEY=${OPENAI_API_KEY:-mock-key}
+      - LLM_PROVIDER=${LLM_PROVIDER:-ollama}
+      - LLM_MODEL=${LLM_MODEL:-llama3.2}
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - EMBEDDING_MODEL=${EMBEDDING_MODEL:-all-MiniLM-L6-v2}
+      - EMBEDDING_DIM=${EMBEDDING_DIM:-384}
       - JWT_SECRET=${JWT_SECRET:-insecure-secret-key-change-in-prod}
-      - STORAGE_BACKEND=local
+      - STORAGE_BACKEND=${STORAGE_BACKEND:-local}
       - STORAGE_LOCAL_DIR=/data/storage
+      - LANGFUSE_ENABLED=${LANGFUSE_ENABLED:-false}
+      - LANGFUSE_HOST=${LANGFUSE_HOST:-http://localhost:3001}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ../backend:/app
       - docops_storage:/data/storage
@@ -68,11 +88,20 @@ services:
     command: celery -A app.workers.tasks.celery_app worker --loglevel=info
     environment:
       - APP_ENV=development
-      - DATABASE_URL=postgresql+psycopg://postgres:postgres@postgres:5432/docops
+      - DATABASE_URL=${DATABASE_URL:-postgresql+psycopg://postgres:postgres@postgres:5432/docops}
       - REDIS_URL=redis://redis:6379/0
-      - OPENAI_API_KEY=${OPENAI_API_KEY:-mock-key}
-      - STORAGE_BACKEND=local
+      - LLM_PROVIDER=${LLM_PROVIDER:-ollama}
+      - LLM_MODEL=${LLM_MODEL:-llama3.2}
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - EMBEDDING_MODEL=${EMBEDDING_MODEL:-all-MiniLM-L6-v2}
+      - EMBEDDING_DIM=${EMBEDDING_DIM:-384}
+      - STORAGE_BACKEND=${STORAGE_BACKEND:-local}
       - STORAGE_LOCAL_DIR=/data/storage
+      - LANGFUSE_ENABLED=${LANGFUSE_ENABLED:-false}
+      - LANGFUSE_HOST=${LANGFUSE_HOST:-http://localhost:3001}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ../backend:/app
       - docops_storage:/data/storage
@@ -86,3 +115,4 @@ volumes:
   postgres_data:
   redis_data:
   docops_storage:
+  ollama_data:

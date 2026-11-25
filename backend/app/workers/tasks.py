@@ -9,7 +9,7 @@ settings = get_settings()
 celery_app = Celery(
     "docops_worker",
     broker=settings.REDIS_URL,
-    backend=settings.REDIS_URL
+    backend=settings.REDIS_URL,
 )
 
 celery_app.conf.update(
@@ -21,6 +21,7 @@ celery_app.conf.update(
     task_track_started=True,
 )
 
+
 @celery_app.task(name="tasks.run_document_workflow", bind=True, max_retries=3)
 def run_document_workflow(
     self,
@@ -29,32 +30,35 @@ def run_document_workflow(
     user_id: str,
     request: str = "Generate formal proposal",
     template_id: str | None = None,
-    user_inputs: dict | None = None
+    user_inputs: dict | None = None,
 ):
     """
     Background worker task to orchestrate long-running document generation asynchronously.
+    Uses configured free-resource-first LLM and local Sentence Transformers embeddings.
     """
     logger.info(f"Starting Celery background workflow for doc {document_id}")
-    
+
     async def _run():
         from app.database import AsyncSessionLocal
         from app.llm.base import LLMService
         from app.agents.nodes import AgentNodes
         from app.agents.graph import build_graph
+        from app.services.embeddings import get_embedding_service
         from app.services.versioning import VersionService
         from app.services.audit import AuditService
         from app.dependencies import global_memory_checkpointer
 
         async with AsyncSessionLocal() as session:
             llm = LLMService()
+            embedder = get_embedding_service()
             version_service = VersionService()
             audit_service = AuditService()
-            nodes = AgentNodes(db=session, llm=llm)
+            nodes = AgentNodes(db=session, llm=llm, embedder=embedder)
             graph = build_graph(
                 nodes=nodes,
                 version_service=version_service,
                 audit_service=audit_service,
-                checkpointer=global_memory_checkpointer
+                checkpointer=global_memory_checkpointer,
             )
             thread_id = f"celery_{document_id}"
             config = {"configurable": {"thread_id": thread_id}}
@@ -67,7 +71,7 @@ def run_document_workflow(
                 "template_id": template_id,
                 "user_inputs": user_inputs or {},
                 "review_attempts": 0,
-                "workflow_status": "running"
+                "workflow_status": "running",
             }
             return await graph.ainvoke(initial_state, config=config)
 

@@ -13,7 +13,7 @@ Base URL: `/api/v1`
 - `GET /api/v1/documents/{id}`: Detailed document status, outline, requirements, current draft.
 - `POST /api/v1/documents/{id}/generate`: Trigger autonomous workflow generation.
 - `GET /api/v1/documents/{id}/versions`: Complete immutable version history.
-- `GET /api/v1/documents/{id}/export`: Download signed branded DOCX export.
+- `GET /api/v1/documents/{id}/export?format=docx`: Download signed branded DOCX export (`format=pdf` converts via LibreOffice headless).
 
 ## Workflows & Human Checkpoints
 - `GET /api/v1/workflows/{thread_id}`: Inspect live LangGraph execution state and active interrupts.

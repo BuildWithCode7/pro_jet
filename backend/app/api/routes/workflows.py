@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException
 from langgraph.types import Command
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,9 +10,12 @@ from app.models.user import User
 from app.models.document import Document
 from app.models.audit import WorkflowRun
 from app.api.schemas.workflows import GenerateRequest, ResumeRequest, WorkflowStateOut
-from app.dependencies import get_current_user, get_graph
+from app.dependencies import get_current_user, get_graph, get_storage_service
+from app.llm.base import LLMConfigurationError, LLMProviderError, LLMQuotaExceededError
+from app.services.storage import StorageService
 
 router = APIRouter()
+
 
 @router.post("/{document_id}/start", response_model=WorkflowStateOut)
 async def start_workflow(
@@ -20,13 +23,16 @@ async def start_workflow(
     body: GenerateRequest,
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-    graph = Depends(get_graph)
+    graph=Depends(get_graph),
+    storage: StorageService = Depends(get_storage_service),
 ):
     """
     Initiates the controlled LangGraph workflow for a document.
     Coordinates requirement extraction, planning, retrieval, drafting, and review.
     """
-    doc_q = select(Document).where(Document.id == document_id, Document.organization_id == user.organization_id)
+    doc_q = select(Document).where(
+        Document.id == document_id, Document.organization_id == user.organization_id
+    )
     res = await db.execute(doc_q)
     doc = res.scalar_one_or_none()
     if not doc:
@@ -34,15 +40,26 @@ async def start_workflow(
 
     thread_id = f"thread_{doc.id}_{uuid.uuid4().hex[:8]}"
 
-    # Record workflow run
     wf_run = WorkflowRun(
         organization_id=user.organization_id,
         document_id=doc.id,
         thread_id=thread_id,
-        status="running"
+        status="running",
     )
     db.add(wf_run)
     await db.commit()
+
+    # Load extracted RFP/brief text if saved during document creation
+    source_text = doc.title
+    text_key = f"documents/{user.organization_id}/{doc.id}_source_text.txt"
+    try:
+        raw_bytes = await storage.get_file_bytes(text_key)
+        decoded = raw_bytes.decode("utf-8", errors="ignore").strip()
+        if decoded:
+            source_text = decoded
+    except FileNotFoundError:
+        if body.request:
+            source_text = body.request
 
     config = {"configurable": {"thread_id": thread_id}}
     initial_state = {
@@ -54,19 +71,27 @@ async def start_workflow(
         "request": body.request,
         "document_type": doc.document_type,
         "input_mode": body.input_mode,
-        "source_text": doc.title,
+        "source_text": source_text,
         "template_id": body.template_id or (str(doc.template_id) if doc.template_id else None),
         "user_inputs": body.user_inputs,
         "review_attempts": 0,
-        "workflow_status": "running"
+        "workflow_status": "running",
     }
 
     try:
         result = await graph.ainvoke(initial_state, config=config)
-    except Exception as e:
+    except LLMQuotaExceededError as exc:
         wf_run.status = "failed"
         await db.commit()
-        raise HTTPException(status_code=500, detail=f"Workflow execution failed: {str(e)}")
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
+    except (LLMConfigurationError, LLMProviderError) as exc:
+        wf_run.status = "failed"
+        await db.commit()
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        wf_run.status = "failed"
+        await db.commit()
+        raise HTTPException(status_code=500, detail=f"Workflow execution failed: {exc}") from exc
 
     interrupts = []
     if "__interrupt__" in result:
@@ -82,8 +107,9 @@ async def start_workflow(
         status=wf_run.status,
         thread_id=thread_id,
         interrupts=interrupts,
-        result=result
+        result=result,
     )
+
 
 @router.post("/{thread_id}/resume", response_model=WorkflowStateOut)
 async def resume_workflow(
@@ -91,14 +117,14 @@ async def resume_workflow(
     body: ResumeRequest,
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-    graph = Depends(get_graph)
+    graph=Depends(get_graph),
 ):
     """
     Resumes an interrupted workflow (e.g. providing missing client inputs).
     """
     wf_q = select(WorkflowRun).where(
         WorkflowRun.thread_id == thread_id,
-        WorkflowRun.organization_id == user.organization_id
+        WorkflowRun.organization_id == user.organization_id,
     )
     res = await db.execute(wf_q)
     wf_run = res.scalar_one_or_none()
@@ -109,8 +135,12 @@ async def resume_workflow(
 
     try:
         result = await graph.ainvoke(Command(resume=body.answers), config=config)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to resume workflow: {str(e)}")
+    except LLMQuotaExceededError as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
+    except (LLMConfigurationError, LLMProviderError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to resume workflow: {exc}") from exc
 
     interrupts = []
     if "__interrupt__" in result:
@@ -126,19 +156,20 @@ async def resume_workflow(
         status=wf_run.status,
         thread_id=thread_id,
         interrupts=interrupts,
-        result=result
+        result=result,
     )
+
 
 @router.get("/{thread_id}", response_model=WorkflowStateOut)
 async def get_workflow_state(
     thread_id: str,
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-    graph = Depends(get_graph)
+    graph=Depends(get_graph),
 ):
     wf_q = select(WorkflowRun).where(
         WorkflowRun.thread_id == thread_id,
-        WorkflowRun.organization_id == user.organization_id
+        WorkflowRun.organization_id == user.organization_id,
     )
     res = await db.execute(wf_q)
     wf_run = res.scalar_one_or_none()
@@ -158,5 +189,5 @@ async def get_workflow_state(
         status=wf_run.status,
         thread_id=thread_id,
         interrupts=interrupts,
-        result=state_snapshot.values if state_snapshot else None
+        result=state_snapshot.values if state_snapshot else None,
     )
