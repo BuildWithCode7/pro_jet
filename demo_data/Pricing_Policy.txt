@@ -1,0 +1,11 @@
+NEXORA TECHNOLOGIES — APPROVED COMMERCIAL PRICING POLICY
+Effective Date: 2026-01-01
+Approved by: Nexora Commercial Operations
+
+LICENSING TIERS:
+- Enterprise SaaS Tier: $120,000 / year (Includes unlimited proposals, 50 seats, pgvector knowledge vault).
+- Dedicated Cluster Deployment: $240,000 / year (Isolated infrastructure, customer-managed keys).
+- Implementation & Onboarding: $35,000 fixed fee for 12-week deployment.
+
+SLA COMMITMENT:
+All Enterprise SaaS agreements include a 99.9% monthly availability commitment with financial credits for downtime.

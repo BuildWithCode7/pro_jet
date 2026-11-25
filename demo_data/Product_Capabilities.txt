@@ -1,0 +1,7 @@
+NEXORA PRODUCT CAPABILITIES & PLATFORM ARCHITECTURE
+The Nexora Document Operations Agent is designed as a modular monolith:
+1. Fast, typed backend powered by Python and FastAPI.
+2. PostgreSQL source of truth storing organization metadata, immutable version snapshots, and append-only audit trails.
+3. Hybrid semantic retrieval with pgvector vector cosine search combined with metadata access filtering.
+4. Deterministic LangGraph state machine with interrupt-driven checkpoints for missing information and human approval.
+5. Structural citation verification matching every claim ID to approved chunk UUIDs.

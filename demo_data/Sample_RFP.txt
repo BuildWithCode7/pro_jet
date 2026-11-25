@@ -1,0 +1,33 @@
+REQUEST FOR PROPOSAL (RFP)
+CLIENT: Global Logistics Enterprise Systems Inc.
+PROJECT: Enterprise Document Operations & Proposal Governance Platform
+SUBMISSION DEADLINE: 2026-12-31
+SUBMISSION CONTACT: procurement@globallogistics.example.com
+
+1. BACKGROUND & PURPOSE
+Global Logistics Enterprise Systems Inc. requires a modern, controlled document-production platform with an agentic workflow. The platform must transition our bid engineering team away from uncontrolled chat-based text generation to an audited, verifiable document operations platform.
+
+2. MANDATORY REQUIREMENTS
+The selected vendor's proposal must explicitly satisfy the following eight mandatory requirements:
+REQ-01: Executive Summary & Architecture Overview. Clear articulation of system architecture and agentic governance model.
+REQ-02: Multi-Tenant Data Isolation. Robust multi-tenant architecture with organization-level authorization and document access controls.
+REQ-03: Guaranteed High Availability. Explicit contractual commitment for platform monthly availability of not less than 99.9%.
+REQ-04: Security & Regulatory Compliance. Documented compliance with SOC 2 Type II, GDPR, and ISO 27001 standards.
+REQ-05: Structure-Aware RFP Ingestion. Autonomous extraction of RFP requirements with protection against prompt injection in untrusted files.
+REQ-06: Verifiable Claim Citations. All material factual claims in drafted proposals must link to verified internal company knowledge chunk UUIDs.
+REQ-07: Cryptographic Approval Gate. Export must be strictly locked until an authorized human signs off on an immutable document version content hash.
+REQ-08: Branded DOCX Deliverable. Automated generation of branded corporate proposals adhering to company layout and typography.
+
+3. EVALUATION CRITERIA
+Proposals will be evaluated according to:
+- Technical Architecture & SLA Guarantees (40%)
+- Information Security & Citation Provenance (35%)
+- Cost Efficiency & Commercial Viability (25%)
+
+4. REQUIRED DELIVERABLES
+- Comprehensive Technical Proposal Document
+- Information Security Audit Attestation
+- Detailed 12-Week Implementation Plan
+
+5. COMMERCIAL & BUDGET INQUIRY
+Vendors must state their annual software subscription licensing structure and SLA support tiers.

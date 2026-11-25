@@ -1,0 +1,9 @@
+CASE STUDY: GLOBAL FINANCIAL SERVICES FIRM
+Client: Fortune 100 Financial Services Conglomerate
+Challenge: Proposal team was hallucinating SLAs and citing outdated contract clauses.
+Solution: Deployed Nexora Document Operations Agent with verified citation pipeline.
+Results:
+- Measured 99.95% production uptime over 18 months of operation.
+- 100% elimination of unverified claim assertions.
+- Completed comprehensive SOC 2 Type II audit with zero exceptions.
+- Reduced RFP turnaround cycle time from 14 days to 48 hours.
