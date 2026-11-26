@@ -17,3 +17,6 @@ venv/
 # Frontend build & packages
 node_modules/
 .next/
+
+# Office temporary lock files
+~$*
