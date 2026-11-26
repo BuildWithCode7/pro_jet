@@ -22,10 +22,19 @@ def create_llm_provider(
     selected = (provider or settings.LLM_PROVIDER).strip().lower()
 
     if selected == "ollama":
+        resolved_api_key = api_key or settings.OLLAMA_API_KEY
+        resolved_base_url = settings.OLLAMA_BASE_URL
+        resolved_model = model or settings.LLM_MODEL
+        # If an OLLAMA_API_KEY is supplied while base URL is still local default, route to Ollama Cloud
+        if resolved_api_key and resolved_base_url.rstrip("/") == "http://localhost:11434":
+            resolved_base_url = "https://ollama.com"
+            if model is None and resolved_model == "llama3.2":
+                resolved_model = "glm-5.3-flash:cloud"
         return OllamaLLMProvider(
-            model=model or settings.LLM_MODEL,
-            base_url=settings.OLLAMA_BASE_URL,
+            model=resolved_model,
+            base_url=resolved_base_url,
             timeout=settings.OLLAMA_TIMEOUT_SECONDS,
+            api_key=resolved_api_key,
         )
 
     if selected == "gemini":

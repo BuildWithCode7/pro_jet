@@ -17,8 +17,9 @@ class Settings(BaseSettings):
     LLM_MODEL: str = "llama3.2"
     LLM_QUOTA_FALLBACK_PROVIDER: Optional[str] = None  # e.g., 'ollama' when free hosted quota is exhausted
 
-    # Local Ollama settings
+    # Ollama settings (local http://localhost:11434 needs no key; Ollama Cloud / remote may use OLLAMA_API_KEY)
     OLLAMA_BASE_URL: str = "http://localhost:11434"
+    OLLAMA_API_KEY: Optional[str] = None
     OLLAMA_TIMEOUT_SECONDS: float = 120.0
 
     # Free hosted Gemini tier (optional)

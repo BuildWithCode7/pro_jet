@@ -82,19 +82,35 @@ class BaseLLMProvider(ABC):
 
 
 class OllamaLLMProvider(BaseLLMProvider):
-    """Local zero-cost LLM provider communicating with Ollama over HTTP."""
+    """Ollama LLM provider communicating over HTTP (local keyless or authenticated cloud/remote)."""
     provider_name = "ollama"
 
-    def __init__(self, model: str, base_url: str, timeout: float = 120.0):
+    def __init__(
+        self,
+        model: str,
+        base_url: str,
+        timeout: float = 120.0,
+        api_key: str | None = None,
+    ):
         super().__init__(model=model)
-        self.base_url = base_url.rstrip("/")
+        cleaned_url = base_url.strip().rstrip("/")
+        if cleaned_url.endswith("/api"):
+            cleaned_url = cleaned_url[:-4]
+        self.base_url = cleaned_url
         self.timeout = timeout
+        self.api_key = api_key if api_key and not api_key.startswith("your_") else None
+
+    def _headers(self) -> dict[str, str]:
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        return headers
 
     async def _post_chat(self, payload: dict[str, Any]) -> dict[str, Any]:
         url = f"{self.base_url}/api/chat"
         try:
             async with httpx.AsyncClient(timeout=self.timeout) as client:
-                response = await client.post(url, json=payload)
+                response = await client.post(url, json=payload, headers=self._headers())
         except httpx.ConnectError as exc:
             raise LLMProviderError(
                 f"Ollama is not reachable at {self.base_url}. "
@@ -106,7 +122,26 @@ class OllamaLLMProvider(BaseLLMProvider):
                 f"Ollama request timed out after {self.timeout}s for model '{self.model}'."
             ) from exc
 
+        if response.status_code in (401, 403):
+            raise LLMConfigurationError(
+                f"Ollama authentication failed ({response.status_code}) at {self.base_url}. "
+                "Verify OLLAMA_API_KEY in backend/.env."
+            )
+        if response.status_code == 402:
+            raise LLMQuotaExceededError(
+                f"Ollama Cloud at {self.base_url} requires paid usage credits or a subscription "
+                f"(HTTP 402 for model '{self.model}'): {response.text[:250]}"
+            )
+        if response.status_code == 429:
+            raise LLMQuotaExceededError(
+                f"Ollama rate limit or quota exceeded (429) for model '{self.model}'."
+            )
         if response.status_code == 404:
+            if "ollama.com" in self.base_url:
+                raise LLMProviderError(
+                    f"Ollama Cloud model '{self.model}' not found at {self.base_url}. "
+                    "Set LLM_MODEL to a valid Ollama Cloud model (e.g. 'glm-5.3-flash:cloud', 'gemma4:31b', 'gpt-oss:20b')."
+                )
             raise LLMProviderError(
                 f"Ollama model '{self.model}' not found at {self.base_url}. "
                 f"Pull it first with: ollama pull {self.model}"

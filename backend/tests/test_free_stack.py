@@ -51,12 +51,27 @@ def test_default_llm_provider_is_ollama_and_no_silent_paid_fallback(monkeypatch)
     monkeypatch.setenv("LLM_PROVIDER", "ollama")
     monkeypatch.setenv("LLM_MODEL", "llama3.2")
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("OLLAMA_API_KEY", raising=False)
+    monkeypatch.setenv("OLLAMA_BASE_URL", "http://localhost:11434")
     get_settings.cache_clear()
 
     svc = LLMService()
     assert svc.provider_name == "ollama"
     assert isinstance(svc.adapter, OllamaLLMProvider)
     assert svc.model == "llama3.2"
+    assert svc.adapter.base_url == "http://localhost:11434"
+
+    # When OLLAMA_API_KEY is configured without changing local URL, routes to Ollama Cloud
+    monkeypatch.setenv("OLLAMA_API_KEY", "test-cloud-key")
+    get_settings.cache_clear()
+    cloud_svc = LLMService()
+    assert isinstance(cloud_svc.adapter, OllamaLLMProvider)
+    assert cloud_svc.adapter.base_url == "https://ollama.com"
+    assert cloud_svc.adapter.model == "glm-5.3-flash:cloud"
+
+    # Restore clean settings
+    monkeypatch.delenv("OLLAMA_API_KEY", raising=False)
+    get_settings.cache_clear()
 
 
 @pytest.mark.asyncio
@@ -73,6 +88,7 @@ async def test_ollama_provider_structured_output_and_error_handling():
 
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.url.path == "/api/chat"
+        assert request.headers.get("authorization") == "Bearer test-ollama-key"
         return httpx.Response(
             200,
             json={
@@ -86,7 +102,11 @@ async def test_ollama_provider_structured_output_and_error_handling():
     real_async_client = httpx.AsyncClient
 
     with patch("app.llm.base.httpx.AsyncClient", lambda **kw: real_async_client(transport=transport, timeout=kw.get("timeout"))):
-        provider = OllamaLLMProvider(model="llama3.2", base_url="http://localhost:11434")
+        provider = OllamaLLMProvider(
+            model="llama3.2",
+            base_url="http://localhost:11434",
+            api_key="test-ollama-key",
+        )
         res = await provider.generate_structured("Extract requirements", Requirements)
         assert res.value.client_name == "Nexora Client"
         assert res.input_tokens == 120
