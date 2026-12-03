@@ -1,9 +1,0 @@
-NEXORA TECHNOLOGIES — COMPANY PROFILE
-Founded in 2021, Nexora Technologies is the pioneer of Governed Document Operations platforms.
-Headquartered in San Francisco, CA with engineering hubs in New York and London.
-
-CORE CAPABILITIES:
-- Enterprise Agent Orchestration with LangGraph.
-- Provenance-First RAG with PostgreSQL and pgvector.
-- Cryptographically Verified Approvals with SHA-256 Content Hash Binding.
-- Deterministic Citation Auditing rejecting hallucinated source references.

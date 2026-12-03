@@ -11,8 +11,8 @@ from passlib.context import CryptContext
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agents.graph import build_graph
-from app.agents.nodes import AgentNodes
+from app.agents.support_graph import build_support_graph
+from app.agents.support_nodes import SupportNodes
 from app.config import get_settings
 from app.database import get_db
 from app.llm.base import LLMService
@@ -21,7 +21,6 @@ from app.services.audit import AuditService
 from app.services.embeddings import EmbeddingService, get_embedding_service
 from app.services.ingestion import IngestionService
 from app.services.storage import StorageService
-from app.services.versioning import VersionService
 
 settings = get_settings()
 
@@ -190,12 +189,6 @@ def get_storage_service() -> StorageService:
     return StorageService()
 
 
-def get_version_service(
-    storage: StorageService = Depends(get_storage_service),
-) -> VersionService:
-    return VersionService(storage_service=storage)
-
-
 def get_audit_service() -> AuditService:
     return AuditService()
 
@@ -215,17 +208,15 @@ def get_llm_service() -> LLMService:
     return LLMService()
 
 
-def get_graph(
+def get_support_graph(
     db: AsyncSession = Depends(get_db),
     llm: LLMService = Depends(get_llm_service),
     embedder: EmbeddingService = Depends(get_embedder),
-    version_service: VersionService = Depends(get_version_service),
     audit_service: AuditService = Depends(get_audit_service),
 ):
-    nodes = AgentNodes(db=db, llm=llm, embedder=embedder)
-    return build_graph(
+    nodes = SupportNodes(db=db, llm=llm, embedder=embedder)
+    return build_support_graph(
         nodes=nodes,
-        version_service=version_service,
         audit_service=audit_service,
         checkpointer=global_memory_checkpointer,
     )

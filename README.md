@@ -1,120 +1,50 @@
-# Document Operations Agent (Free-Resource-First Stack)
+# ShopSphere — E-Commerce Marketplace & Customer Support Bot Platform
 
-A controlled document-production platform with an agentic workflow, built as a modular monolith that runs entirely on **free, open-source tools and local resources by default** — with optional support for genuinely free hosted tiers (Gemini API free tier & Supabase Free).
+An Amazon / Flipkart-style multi-category e-commerce web application built with **Next.js + Tailwind CSS** and **FastAPI + PostgreSQL/SQLite + pgvector**, paired with a governed **Customer Support Bot** (LangGraph + Groq / Gemini / Ollama + local Sentence Transformers `all-MiniLM-L6-v2`).
 
-Powered by FastAPI, PostgreSQL + pgvector, Sentence Transformers, Ollama, LangGraph, python-docx, LibreOffice, and Next.js.
+## Phase 1: E-Commerce Storefront Capabilities
+- **Amazon / Flipkart Storefront Home (`/`)**: Hero promo carousel, quick-department strip, category cards, live search bar, multi-facet filter sidebar (category, brand, price presets, min rating, deals toggle, in-stock filter, wishlist), and sorting (`featured`, `price_asc`, `price_desc`, `rating_desc`, `discount_desc`).
+- **AI-Photographed Multi-Category Catalog**: 12 seeded products across **Electronics**, **Mobiles & Laptops**, **Fashion & Apparel**, and **Home & Kitchen** with AI-generated studio product photos (`frontend/public/products/*.jpg`), real-time `stock_qty` tracking, SKUs, specs, variants, MRP vs sale pricing, and verified reviews.
+- **Product Detail Pages (`/products/[slug]`)**: Interactive color/size/storage variant selectors, live stock status, ZIP delivery availability check, bank & promo offers box, complete Product Information & Stock matrix, highlights, technical spec tables, Amazon-style Buy Box (**Add to Cart** & **Buy Now**), and live review submission.
+- **Seller Inventory & Stock Desk (`/inventory`)**: Live warehouse unit editor (`PATCH /api/v1/store/products/{slug}/stock`) and new listing publisher (`POST /api/v1/store/products`).
+- **Slide-Over Cart Drawer & Checkout (`/checkout`)**: Persistent cart & wishlist, free-shipping progress meter (`$50+`), quantity controls, promo code support (`WELCOME10`, `SAVE50`, `FREESHIP`), shipping address & payment methods (Card, UPI, NetBanking, COD), and instant Order Confirmation receipt.
+- **Orders & Live Shipment Tracking (`/orders`)**: Search by `ORD-...` order number, visual 6-step shipment stepper (`Placed -> Confirmed -> Packed -> Shipped -> Out for Delivery -> Delivered`), carrier tracking timeline (`ORD-2026-1001` through `ORD-2026-1004` pre-seeded), one-click **Cancel Order** (with automatic stock restoration), and **Return / Replace** workflow.
 
-## Free-Resource-First Stack
-
-| Component | Default (Zero-Cost Local) | Optional Free Hosted / Alternative |
-| :--- | :--- | :--- |
-| **Orchestration** | LangGraph (Open Source) | — |
-| **LLM Inference** | **Ollama** (`llama3.2` or any local model) | Gemini API Free Tier (`gemini-2.5-flash`) / Offline `mock` |
-| **Embeddings & RAG** | **Sentence Transformers** (`all-MiniLM-L6-v2`, 384-dim) + local **pgvector** | **Supabase Free** PostgreSQL + pgvector |
-| **PDF / DOCX Parsing** | **PyMuPDF** + **pdfplumber** + **python-docx** | **OCRmyPDF** + **Tesseract OCR** (auto-triggered for scanned PDFs only) |
-| **Document Export** | **python-docx** (DOCX) + **LibreOffice** headless (PDF) | — |
-| **File Storage** | Local Filesystem (`./storage`) | **Supabase Storage Free** (50 MB max file size guard) |
-| **Authentication** | Local JWT (`python-jose` + `bcrypt`) | **Supabase Auth Free** |
-| **Background Queue** | Synchronous or local **Redis + Celery** via Docker | — |
-| **Observability** | Python Structured Logging | Self-hosted **Langfuse** (`http://localhost:3001`) |
-
-## Key Features
-- **Deterministic Agent Orchestration**: LangGraph workflow enforcing planning, retrieval, drafting, validation, review, and export.
-- **Structural Citations**: Direct database-backed claims mapped to immutable chunk IDs with anti-hallucination validation.
-- **Human-in-the-Loop Checkpoints**: Non-blocking resumable checkpoints for missing information and authorized human approval.
-- **Content Hash-Bound Approvals**: Cryptographically binds approvals to SHA-256 version hashes to prevent unauthorized modifications.
-- **Branded Template Exporting**: Generates production-ready DOCX proposals and optional LibreOffice PDF exports strictly honoring corporate styles.
-- **Append-Only Audit Trail**: Records every operational event without logging secrets or raw sensitive document bodies.
+## Phase 2 Ready: Governed Support Bot & Agent Desk
+- Live Customer Chat (`/chat`), Floating Storefront Support Widget, Support Agent Inbox (`/inbox`), and Store Policy Knowledge Base (`/knowledge`) powered by Groq / Ollama / Gemini and local `all-MiniLM-L6-v2` embeddings.
 
 ---
 
-## Local Tool Installation & Setup
+## Setup & Running Locally
 
-### 1. Prerequisites
-- **Python 3.11+**
-- **Node.js 18+**
-- **Docker & Docker Compose** (for PostgreSQL + pgvector and Redis)
-
-### 2. Ollama Installation & Model Setup (Default Local LLM)
-1. Install Ollama from [https://ollama.com/download](https://ollama.com/download) (or run via Docker using `docker compose --profile local-llm up -d`).
-2. Pull the default open-weight model:
-   ```bash
-   ollama pull llama3.2
-   ```
-3. Ensure Ollama is serving on `http://localhost:11434` (`ollama serve`).
-4. *(Optional)* To use the **Gemini API free tier** instead, set `LLM_PROVIDER=gemini` and `GEMINI_API_KEY=<your-free-key>` in `backend/.env`. Set `LLM_QUOTA_FALLBACK_PROVIDER=ollama` if you want automatic fallback to local Ollama when Gemini free quota is exhausted.
-
-### 3. PostgreSQL + pgvector Setup & Migrations
-Start PostgreSQL (with `pgvector` pre-installed) and Redis locally via Docker Compose:
-```bash
-cd infrastructure
-docker compose up -d postgres redis
-```
-Apply Alembic database migrations (sets up the 384-dim `VECTOR(384)` schema for `all-MiniLM-L6-v2`):
-```bash
-cd ../backend
-alembic upgrade head
-```
-
-### 4. Scanned PDF OCR Setup (Tesseract & OCRmyPDF — Optional)
-Digital PDFs are parsed directly via PyMuPDF and `pdfplumber` without OCR. Local OCR is invoked **only** when a PDF appears scanned:
-- **Windows**:
-  - Install Tesseract OCR: `winget install UB-Mannheim.TesseractOCR` (ensure `C:\Program Files\Tesseract-OCR` is on `PATH`).
-  - Optional OCRmyPDF: `pip install ocrmypdf` (with Ghostscript & Tesseract on `PATH`).
-- **Ubuntu/Debian**:
-  ```bash
-  sudo apt-get install -y tesseract-ocr ocrmypdf
-  ```
-- **macOS**:
-  ```bash
-  brew install tesseract ocrmypdf
-  ```
-*(The provided [backend/Dockerfile](backend/Dockerfile) pre-installs `tesseract-ocr` and `ocrmypdf` automatically.)*
-
-### 5. LibreOffice Setup (DOCX-to-PDF Export — Optional)
-Required only when downloading `?format=pdf` exports:
-- **Windows**: `winget install TheDocumentFoundation.LibreOffice`
-- **Ubuntu/Debian**: `sudo apt-get install -y libreoffice-writer`
-- **macOS**: `brew install --cask libreoffice`
-
-### 6. Supabase Free Hosted Setup (Optional Alternative to Local Postgres/Storage/Auth)
-1. Create a free project at [https://supabase.com](https://supabase.com).
-2. In Supabase SQL Editor, run `CREATE EXTENSION IF NOT EXISTS vector;` and execute `alembic upgrade head` (or run [infrastructure/init.sql](infrastructure/init.sql)) against your Supabase PostgreSQL URI.
-3. Configure `backend/.env` from `backend/.env.example`:
-   - `DATABASE_URL=postgresql+psycopg://postgres:<PASSWORD>@db.<PROJECT>.supabase.co:5432/postgres?sslmode=require`
-   - `STORAGE_BACKEND=supabase` (create a private bucket named `document-operations` in Supabase Storage)
-   - `SUPABASE_URL=https://<PROJECT>.supabase.co`
-   - `SUPABASE_ANON_KEY=<anon-key>`
-   - `SUPABASE_SERVICE_ROLE_KEY=<service-role-key>` (backend only, never expose to frontend)
-   - `AUTH_PROVIDER=supabase` and `SUPABASE_JWT_SECRET=<jwt-secret>`
-
----
-
-## Running the Project
-
-### Backend Setup & Run
+### 1. Backend Environment (`backend/.env`)
 ```bash
 cd backend
-pip install -r requirements.txt
 cp .env.example .env
-# Start FastAPI
-uvicorn app.main:app --reload --port 8000
+```
+To use **Groq API free tier**, set in `backend/.env`:
+```env
+LLM_PROVIDER=groq
+GROQ_API_KEY=gsk_your_key_here
+GROQ_MODEL=openai/gpt-oss-20b
+LLM_MODEL=openai/gpt-oss-20b
+```
+For offline local SQLite/PostgreSQL testing without Docker:
+If PostgreSQL isn't running locally yet, you can also point `DATABASE_URL=sqlite+aiosqlite:///./shopsphere_dev.db` in `backend/.env` (or start Postgres via `cd infrastructure && docker compose up -d postgres redis`).
+
+### 2. Run Backend (Port 8000)
+```powershell
+cd g:\My Drive\pro_jet
+.\start_backend.bat
 ```
 
-### Run Tests (Offline, Zero Paid Keys Required)
-```bash
-python -m pytest backend/tests -v
+### 3. Run Frontend Storefront (Port 3000)
+```powershell
+cd g:\My Drive\pro_jet
+.\start_frontend.bat
 ```
 
-### Run End-to-End Demo Script
-```bash
-# Windows PowerShell
-$env:PYTHONPATH="backend"; python demo_data\run_demo.py
-```
-
-### Frontend Setup & Run
-```bash
-cd frontend
-npm install
-npm run dev
+### 4. Run Tests (Offline, Zero Paid Keys)
+```powershell
+$env:PYTHONPATH="backend"; python -m pytest backend\tests -v
 ```

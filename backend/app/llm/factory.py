@@ -2,6 +2,7 @@ from app.config import get_settings
 from app.llm.base import (
     BaseLLMProvider,
     GeminiFreeLLMProvider,
+    GroqLLMProvider,
     LLMConfigurationError,
     MockLLMProvider,
     OllamaLLMProvider,
@@ -16,10 +17,24 @@ def create_llm_provider(
 ) -> BaseLLMProvider:
     """
     Factory that constructs the configured LLM provider.
-    Defaults to local Ollama; never silently selects or falls back to paid APIs.
+    Supports free-tier Groq, local/cloud Ollama, Gemini free tier, offline mock, and optional OpenAI.
+    Never silently selects or falls back to paid APIs.
     """
     settings = get_settings()
     selected = (provider or settings.LLM_PROVIDER).strip().lower()
+
+    if selected == "groq":
+        resolved_model = model or (
+            settings.GROQ_MODEL
+            if settings.LLM_MODEL in ("llama3.2", "glm-5.3-flash:cloud")
+            else settings.LLM_MODEL
+        )
+        return GroqLLMProvider(
+            model=resolved_model,
+            api_key=api_key or settings.GROQ_API_KEY,
+            base_url=settings.GROQ_BASE_URL,
+            timeout=settings.GROQ_TIMEOUT_SECONDS,
+        )
 
     if selected == "ollama":
         resolved_api_key = api_key or settings.OLLAMA_API_KEY

@@ -13,8 +13,6 @@ class Organization(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     users: Mapped[list["User"]] = relationship("User", back_populates="organization", cascade="all, delete-orphan")
-    documents: Mapped[list["Document"]] = relationship("Document", back_populates="organization", cascade="all, delete-orphan")
-    templates: Mapped[list["Template"]] = relationship("Template", back_populates="organization", cascade="all, delete-orphan")
     sources: Mapped[list["Source"]] = relationship("Source", back_populates="organization", cascade="all, delete-orphan")
 
 class User(Base):
@@ -34,4 +32,3 @@ class User(Base):
     )
 
     organization: Mapped["Organization"] = relationship("Organization", back_populates="users")
-    documents: Mapped[list["Document"]] = relationship("Document", back_populates="owner")

@@ -6,7 +6,6 @@ from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sess
 from app.database import Base
 from app.models.user import Organization, User
 from app.services.storage import StorageService
-from app.services.versioning import VersionService
 from app.services.audit import AuditService
 from app.llm.base import LLMService
 
@@ -52,10 +51,6 @@ def storage_service(tmp_path) -> StorageService:
     service.backend = "local"
     service.local_dir = tmp_path
     return service
-
-@pytest.fixture
-def version_service(storage_service) -> VersionService:
-    return VersionService(storage_service=storage_service)
 
 @pytest.fixture
 def audit_service() -> AuditService:

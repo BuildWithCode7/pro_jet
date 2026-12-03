@@ -11,11 +11,19 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "postgresql+psycopg://postgres:postgres@localhost:5432/docops"
     REDIS_URL: str = "redis://localhost:6379/0"
 
-    # LLM Provider (Free-resource-first: 'ollama' default)
-    # Supported: 'ollama' (local), 'gemini' (free hosted tier), 'mock' (offline tests), 'openai' (optional paid)
+    # LLM Provider (Free-resource-first: 'ollama', 'groq', 'gemini', 'mock', optional 'openai')
     LLM_PROVIDER: str = "ollama"
     LLM_MODEL: str = "llama3.2"
     LLM_QUOTA_FALLBACK_PROVIDER: Optional[str] = None  # e.g., 'ollama' when free hosted quota is exhausted
+
+    # Groq API (Fast free-tier hosted inference)
+    GROQ_API_KEY: Optional[str] = None
+    GROQ_MODEL: str = "openai/gpt-oss-20b"
+    GROQ_BASE_URL: str = "https://api.groq.com/openai/v1"
+    GROQ_TIMEOUT_SECONDS: float = 60.0
+
+    # Support Bot governance threshold
+    SUPPORT_AUTO_SEND_CONFIDENCE: int = 80
 
     # Ollama settings (local http://localhost:11434 needs no key; Ollama Cloud / remote may use OLLAMA_API_KEY)
     OLLAMA_BASE_URL: str = "http://localhost:11434"

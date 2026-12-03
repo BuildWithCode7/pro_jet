@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Database, UploadCloud, CheckCircle2, ShieldCheck, FileText } from "lucide-react";
+import { UploadCloud, CheckCircle2, FileText } from "lucide-react";
 import { api } from "@/lib/api";
 
 export default function KnowledgeBasePage() {
@@ -51,28 +51,27 @@ export default function KnowledgeBasePage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <div className="mb-8">
-        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Company Knowledge Base</h1>
+        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Support Knowledge Base</h1>
         <p className="text-sm text-slate-500 mt-1">
-          Approved source repository. Only chunks from these verified documents can be cited in generated proposals.
+          Approved FAQs, SLA policies, refund rules, and troubleshooting guides indexed with local 384-dim embeddings.
         </p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
-        {/* Upload Form */}
         <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm h-fit">
           <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-4 flex items-center">
             <UploadCloud className="w-4 h-4 mr-2 text-brand-600" />
-            Ingest Knowledge Document
+            Ingest Support Article
           </h2>
           <form onSubmit={handleUpload} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Document Title</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Article / Policy Title</label>
               <input
                 type="text"
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. Platform SLA & Availability Commitment"
+                placeholder="e.g. Refund Policy & Billing FAQ"
                 className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900"
               />
             </div>
@@ -91,23 +90,22 @@ export default function KnowledgeBasePage() {
               disabled={uploading}
               className="w-full py-2 px-4 rounded-lg text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 disabled:opacity-50 transition shadow"
             >
-              {uploading ? "Chunking & Embedding..." : "Ingest & Index"}
+              {uploading ? "Chunking & Embedding..." : "Ingest & Index KB"}
             </button>
           </form>
         </div>
 
-        {/* Sources List */}
         <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="px-6 py-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
-            <h2 className="text-sm font-semibold text-slate-800">Approved Knowledge Sources</h2>
-            <span className="text-xs text-slate-500 font-mono">{sources.length} Indexed Assets</span>
+            <h2 className="text-sm font-semibold text-slate-800">Approved Support Knowledge Sources</h2>
+            <span className="text-xs text-slate-500 font-mono">{sources.length} Indexed Articles</span>
           </div>
 
           {loading ? (
-            <div className="p-8 text-center text-sm text-slate-500">Loading knowledge assets...</div>
+            <div className="p-8 text-center text-sm text-slate-500">Loading knowledge articles...</div>
           ) : sources.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-400">
-              No knowledge sources ingested yet. Upload your company whitepapers, SLAs, or case studies.
+              No support KB articles ingested yet. Upload FAQs, SLAs, or troubleshooting docs.
             </div>
           ) : (
             <div className="divide-y divide-slate-200">

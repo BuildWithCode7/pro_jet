@@ -22,34 +22,7 @@ CREATE TABLE IF NOT EXISTS users (
     UNIQUE (organization_id, email)
 );
 
--- Templates
-CREATE TABLE IF NOT EXISTS templates (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
-    name TEXT NOT NULL,
-    description TEXT,
-    version INTEGER NOT NULL DEFAULT 1,
-    storage_key TEXT NOT NULL,
-    is_approved BOOLEAN NOT NULL DEFAULT FALSE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    UNIQUE (organization_id, name, version)
-);
-
--- Documents
-CREATE TABLE IF NOT EXISTS documents (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
-    owner_id UUID NOT NULL REFERENCES users(id),
-    template_id UUID REFERENCES templates(id),
-    title TEXT NOT NULL,
-    document_type TEXT NOT NULL DEFAULT 'proposal',
-    status TEXT NOT NULL DEFAULT 'uploaded',
-    current_version_id UUID,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
--- Uploaded and approved knowledge sources
+-- Uploaded and approved knowledge sources (Store Policies, FAQs, Manuals)
 CREATE TABLE IF NOT EXISTS sources (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
@@ -80,53 +53,11 @@ CREATE TABLE IF NOT EXISTS source_chunks (
 CREATE INDEX IF NOT EXISTS source_chunks_org_idx ON source_chunks(organization_id);
 CREATE INDEX IF NOT EXISTS source_chunks_embedding_idx ON source_chunks USING hnsw (embedding vector_cosine_ops);
 
--- Immutable document versions
-CREATE TABLE IF NOT EXISTS document_versions (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
-    document_id UUID NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
-    version_number INTEGER NOT NULL,
-    content JSONB NOT NULL,
-    content_hash TEXT NOT NULL,
-    storage_key TEXT,
-    template_version INTEGER,
-    created_by UUID REFERENCES users(id),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    UNIQUE (document_id, version_number)
-);
-
--- Material claims and their evidence
-CREATE TABLE IF NOT EXISTS citations (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
-    version_id UUID NOT NULL REFERENCES document_versions(id) ON DELETE CASCADE,
-    claim_id TEXT NOT NULL,
-    source_chunk_id UUID REFERENCES source_chunks(id),
-    quoted_evidence TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'verified',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
--- Approval records
-CREATE TABLE IF NOT EXISTS approvals (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
-    document_id UUID NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
-    version_id UUID NOT NULL REFERENCES document_versions(id) ON DELETE CASCADE,
-    approver_id UUID NOT NULL REFERENCES users(id),
-    status TEXT NOT NULL CHECK ( status IN ('pending', 'approved', 'rejected') ),
-    comments TEXT,
-    version_hash TEXT NOT NULL,
-    approved_at TIMESTAMPTZ,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
 -- Audit trail (Append-only)
 CREATE TABLE IF NOT EXISTS audit_logs (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
-    actor_id UUID REFERENCES users(id),
-    document_id UUID REFERENCES documents(id) ON DELETE SET NULL,
+    actor_id UUID REFERENCES users(id) ON DELETE SET NULL,
     action TEXT NOT NULL,
     entity_type TEXT,
     entity_id UUID,
@@ -138,25 +69,159 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 CREATE TABLE IF NOT EXISTS workflow_runs (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
-    document_id UUID NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    entity_id UUID,
     thread_id TEXT NOT NULL UNIQUE,
     status TEXT NOT NULL DEFAULT 'running',
     started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     completed_at TIMESTAMPTZ
 );
 
--- Constraints & Indexes
-DO $$
-BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM pg_constraint WHERE conname = 'documents_current_version_fk'
-    ) THEN
-        ALTER TABLE documents ADD CONSTRAINT documents_current_version_fk FOREIGN KEY (current_version_id) REFERENCES document_versions(id) ON DELETE SET NULL;
-    END IF;
-END $$;
+-- E-Commerce Catalog Products
+CREATE TABLE IF NOT EXISTS products (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    slug TEXT NOT NULL UNIQUE,
+    sku TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL,
+    brand TEXT NOT NULL,
+    category TEXT NOT NULL,
+    subcategory TEXT NOT NULL DEFAULT 'General',
+    description TEXT NOT NULL,
+    highlights JSONB NOT NULL DEFAULT '[]',
+    specs JSONB NOT NULL DEFAULT '{}',
+    variants JSONB NOT NULL DEFAULT '[]',
+    price DOUBLE PRECISION NOT NULL,
+    mrp DOUBLE PRECISION NOT NULL,
+    discount_percent INTEGER NOT NULL DEFAULT 0,
+    rating DOUBLE PRECISION NOT NULL DEFAULT 4.5,
+    review_count INTEGER NOT NULL DEFAULT 0,
+    stock_qty INTEGER NOT NULL DEFAULT 25,
+    image_url TEXT NOT NULL,
+    gallery_urls JSONB NOT NULL DEFAULT '[]',
+    seller_name TEXT NOT NULL DEFAULT 'ShopSphere Retail',
+    badge TEXT,
+    delivery_days INTEGER NOT NULL DEFAULT 2,
+    free_delivery BOOLEAN NOT NULL DEFAULT TRUE,
+    cash_on_delivery BOOLEAN NOT NULL DEFAULT TRUE,
+    return_window_days INTEGER NOT NULL DEFAULT 30,
+    warranty_months INTEGER NOT NULL DEFAULT 12,
+    is_featured BOOLEAN NOT NULL DEFAULT FALSE,
+    is_bestseller BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
-CREATE INDEX IF NOT EXISTS documents_org_status_idx ON documents(organization_id, status);
-CREATE INDEX IF NOT EXISTS sources_org_approval_idx ON sources(organization_id, approval_status);
-CREATE INDEX IF NOT EXISTS versions_document_idx ON document_versions(document_id, version_number);
-CREATE INDEX IF NOT EXISTS audit_document_time_idx ON audit_logs(document_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS workflow_runs_thread_idx ON workflow_runs(thread_id);
+CREATE TABLE IF NOT EXISTS product_reviews (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    product_id UUID NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    reviewer_name TEXT NOT NULL,
+    rating INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    comment TEXT NOT NULL,
+    verified_purchase BOOLEAN NOT NULL DEFAULT TRUE,
+    helpful_count INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS orders (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    order_number TEXT NOT NULL UNIQUE,
+    organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    customer_name TEXT NOT NULL,
+    customer_email TEXT NOT NULL,
+    customer_phone TEXT NOT NULL DEFAULT '+1-555-0192',
+    shipping_address JSONB NOT NULL DEFAULT '{}',
+    payment_method TEXT NOT NULL DEFAULT 'card',
+    payment_status TEXT NOT NULL DEFAULT 'paid',
+    status TEXT NOT NULL DEFAULT 'placed',
+    coupon_code TEXT,
+    subtotal DOUBLE PRECISION NOT NULL,
+    discount_amount DOUBLE PRECISION NOT NULL DEFAULT 0,
+    shipping_fee DOUBLE PRECISION NOT NULL DEFAULT 0,
+    tax_amount DOUBLE PRECISION NOT NULL DEFAULT 0,
+    total_amount DOUBLE PRECISION NOT NULL,
+    carrier TEXT NOT NULL DEFAULT 'ShopSphere Express',
+    tracking_number TEXT NOT NULL,
+    estimated_delivery TEXT NOT NULL,
+    tracking_events JSONB NOT NULL DEFAULT '[]',
+    notes TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS order_items (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    order_id UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    product_id UUID REFERENCES products(id) ON DELETE SET NULL,
+    product_title TEXT NOT NULL,
+    product_slug TEXT NOT NULL,
+    sku TEXT NOT NULL,
+    image_url TEXT NOT NULL,
+    unit_price DOUBLE PRECISION NOT NULL,
+    mrp DOUBLE PRECISION NOT NULL,
+    quantity INTEGER NOT NULL DEFAULT 1,
+    selected_variant TEXT NOT NULL DEFAULT 'Standard',
+    line_total DOUBLE PRECISION NOT NULL,
+    return_window_days INTEGER NOT NULL DEFAULT 30,
+    warranty_months INTEGER NOT NULL DEFAULT 12
+);
+
+CREATE TABLE IF NOT EXISTS return_requests (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    order_id UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    order_number TEXT NOT NULL,
+    customer_email TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    resolution_type TEXT NOT NULL DEFAULT 'refund',
+    comments TEXT,
+    status TEXT NOT NULL DEFAULT 'requested',
+    refund_amount DOUBLE PRECISION NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Customer Support Tickets
+CREATE TABLE IF NOT EXISTS support_tickets (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    customer_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    customer_email TEXT NOT NULL DEFAULT 'customer@example.com',
+    customer_name TEXT,
+    subject TEXT NOT NULL,
+    channel TEXT NOT NULL DEFAULT 'chat_widget',
+    status TEXT NOT NULL DEFAULT 'open',
+    category TEXT NOT NULL DEFAULT 'general',
+    priority TEXT NOT NULL DEFAULT 'medium',
+    sentiment TEXT NOT NULL DEFAULT 'neutral',
+    requires_escalation BOOLEAN NOT NULL DEFAULT FALSE,
+    escalation_reason TEXT,
+    assigned_agent_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    thread_id TEXT,
+    current_reply_hash TEXT,
+    triage_metadata JSONB NOT NULL DEFAULT '{}',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Customer Support Conversation Messages & Drafts
+CREATE TABLE IF NOT EXISTS ticket_messages (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    ticket_id UUID NOT NULL REFERENCES support_tickets(id) ON DELETE CASCADE,
+    sender_type TEXT NOT NULL,
+    sender_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    content TEXT NOT NULL,
+    content_hash TEXT NOT NULL,
+    citations JSONB NOT NULL DEFAULT '[]',
+    review_report JSONB NOT NULL DEFAULT '{}',
+    is_approved BOOLEAN NOT NULL DEFAULT FALSE,
+    approved_by UUID REFERENCES users(id) ON DELETE SET NULL,
+    approved_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS products_org_category_idx ON products(organization_id, category);
+CREATE INDEX IF NOT EXISTS orders_org_status_idx ON orders(organization_id, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS support_tickets_org_status_idx ON support_tickets(organization_id, status, priority);
+CREATE INDEX IF NOT EXISTS ticket_messages_ticket_time_idx ON ticket_messages(ticket_id, created_at ASC);

@@ -210,6 +210,98 @@ class OllamaLLMProvider(BaseLLMProvider):
         )
 
 
+class GroqLLMProvider(BaseLLMProvider):
+    """Groq hosted LLM provider using OpenAI-compatible REST API with JSON mode."""
+    provider_name = "groq"
+
+    def __init__(
+        self,
+        model: str,
+        api_key: str | None,
+        base_url: str = "https://api.groq.com/openai/v1",
+        timeout: float = 60.0,
+    ):
+        super().__init__(model=model)
+        if not api_key or api_key.startswith("your_"):
+            raise LLMConfigurationError(
+                "GROQ_API_KEY is required when LLM_PROVIDER=groq. "
+                "Add GROQ_API_KEY in backend/.env (https://console.groq.com/keys)."
+            )
+        self.api_key = api_key
+        self.base_url = base_url.strip().rstrip("/")
+        self.timeout = timeout
+
+    async def _post_completions(self, payload: dict[str, Any]) -> dict[str, Any]:
+        url = f"{self.base_url}/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json",
+        }
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout) as client:
+                response = await client.post(url, json=payload, headers=headers)
+        except httpx.ConnectError as exc:
+            raise LLMProviderError(f"Could not connect to Groq API at {self.base_url}.") from exc
+        except httpx.TimeoutException as exc:
+            raise LLMProviderError(f"Groq request timed out after {self.timeout}s.") from exc
+
+        if response.status_code in (401, 403):
+            raise LLMConfigurationError(
+                f"Groq authentication failed ({response.status_code}). Verify GROQ_API_KEY in backend/.env."
+            )
+        if response.status_code == 429:
+            raise LLMQuotaExceededError(
+                f"Groq rate limit or quota exceeded (429) for model '{self.model}'."
+            )
+        if response.status_code >= 400:
+            raise LLMProviderError(
+                f"Groq returned HTTP {response.status_code}: {response.text[:300]}"
+            )
+        return response.json()
+
+    async def generate_structured(self, prompt: str, schema: Type[T]) -> LLMResult[T]:
+        json_schema = schema.model_json_schema()
+        system_msg = (
+            "You are a precise structured extraction and support assistant. "
+            "Respond ONLY with a valid JSON object matching this JSON Schema (no markdown, no extra text):\n"
+            f"{json.dumps(json_schema)}"
+        )
+        payload = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": system_msg},
+                {"role": "user", "content": prompt},
+            ],
+            "temperature": 0,
+            "response_format": {"type": "json_object"},
+        }
+        data = await self._post_completions(payload)
+        choices = data.get("choices") or []
+        content = choices[0].get("message", {}).get("content", "") if choices else ""
+        cleaned = _strip_json_fences(content)
+        try:
+            parsed = schema.model_validate_json(cleaned)
+        except Exception as exc:
+            raise LLMProviderError(
+                f"Groq model '{self.model}' returned invalid JSON for {schema.__name__}: {exc}"
+            ) from exc
+
+        in_tok, out_tok = _extract_token_counts(data.get("usage"))
+        return LLMResult(value=parsed, input_tokens=in_tok, output_tokens=out_tok)
+
+    async def generate_text(self, prompt: str) -> LLMResult[str]:
+        payload = {
+            "model": self.model,
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": 0,
+        }
+        data = await self._post_completions(payload)
+        choices = data.get("choices") or []
+        content = choices[0].get("message", {}).get("content", "") if choices else ""
+        in_tok, out_tok = _extract_token_counts(data.get("usage"))
+        return LLMResult(value=str(content), input_tokens=in_tok, output_tokens=out_tok)
+
+
 class GeminiFreeLLMProvider(BaseLLMProvider):
     """Free-tier Gemini API provider using langchain-google-genai."""
     provider_name = "gemini"
@@ -315,107 +407,111 @@ class MockLLMProvider(BaseLLMProvider):
 
     @staticmethod
     def _mock_structured_output(prompt: str, schema: Type[T]) -> T:
-        from app.agents.schemas import (
-            Requirements, ProposalOutline, OutlineSection,
-            DraftSection, Claim, ReviewResult
-        )
-
         prompt_lower = prompt.lower()
 
-        if schema == Requirements:
-            client = "Acme Corp" if "acme" in prompt_lower else "Enterprise Partner"
-            return Requirements(
-                client_name=client,
-                deadline="2026-12-31",
-                mandatory_sections=[
-                    "Executive Summary",
-                    "Technical Architecture & Implementation",
-                    "Security & Compliance",
-                    "Pricing & Commercials",
-                ],
-                evaluation_criteria=["Technical rigor", "SLA compliance", "Cost efficiency"],
-                required_deliverables=["Technical Proposal", "SOC 2 Type II Report", "Implementation Timeline"],
-                compliance_requirements=["SOC 2 Type II", "GDPR", "ISO 27001"],
+        from app.agents.support_schemas import (
+            Claim,
+            TicketTriage,
+            SupportDraft,
+            SupportReviewResult,
+        )
+
+        if schema == TicketTriage:
+            msg_section = prompt_lower.split("customer message:")[-1] if "customer message:" in prompt_lower else prompt_lower
+            clarified = "customer clarifications:" in prompt_lower and "{}" not in prompt_lower.split("customer clarifications:")[-1].split("\n")[0]
+
+            category = "general"
+            priority = "medium"
+            sentiment = "neutral"
+            escalation = False
+            reason = None
+            needs_clarification = False
+            questions = []
+
+            if any(w in msg_section for w in ("refund", "billing", "invoice", "charge", "cancel")):
+                category = "billing"
+                priority = "high"
+                escalation = True
+                reason = "Billing/refund policies require human support agent authorization."
+            elif any(w in msg_section for w in ("breach", "hacked", "unauthorized")):
+                category = "security"
+                priority = "urgent"
+                sentiment = "frustrated"
+                escalation = True
+                reason = "Urgent security incident escalation."
+            elif any(w in msg_section for w in ("soc 2", "sla", "uptime", "encryption", "password", "sso", "api")):
+                category = "technical"
+            elif any(w in msg_section for w in ("human", "agent", "representative", "speak to someone")):
+                escalation = True
+                reason = "Customer explicitly requested a human support specialist."
+
+            if any(w in msg_section for w in ("frustrated", "angry", "unacceptable", "broken")):
+                sentiment = "frustrated"
+
+            if not clarified and any(w in msg_section for w in ("not working", "error", "broken", "issue")) and len(msg_section.strip()) < 80:
+                needs_clarification = True
+                questions = ["Which feature or endpoint are you experiencing this issue with?", "What error code or message is displayed?"]
+
+            return TicketTriage(
+                category=category,
+                priority=priority,
+                sentiment=sentiment,
+                summary=msg_section.strip()[:120],
+                needs_clarification=needs_clarification,
+                clarifying_questions=questions,
+                escalation_required=escalation,
+                escalation_reason=reason,
             )  # type: ignore
 
-        if schema == ProposalOutline:
-            sections = [
-                OutlineSection(
-                    title="Executive Summary",
-                    purpose="Summarize company background, solution alignment, and value proposition.",
-                    required_evidence=["company profile", "executive overview"],
-                ),
-                OutlineSection(
-                    title="Technical Architecture & Implementation",
-                    purpose="Detail system architecture, high availability, and operational SLAs.",
-                    required_evidence=["product capabilities", "platform sla"],
-                ),
-                OutlineSection(
-                    title="Security & Compliance",
-                    purpose="Demonstrate compliance with enterprise security requirements.",
-                    required_evidence=["security audit", "compliance certificates"],
-                ),
-                OutlineSection(
-                    title="Pricing & Commercials",
-                    purpose="Provide transparent licensing and service tier breakdown.",
-                    required_evidence=["pricing policy"],
-                ),
-            ]
-
-            user_inputs_text = ""
-            if "user-provided inputs:" in prompt_lower:
-                user_inputs_text = prompt_lower.split("user-provided inputs:")[1].split("\n")[0]
-            elif "user-provided information:" in prompt_lower:
-                user_inputs_text = prompt_lower.split("user-provided information:")[1].split("\n")[0]
-
-            missing = []
-            if "budget" not in user_inputs_text and "250,000" not in user_inputs_text:
-                missing.append("Client target budget")
-            if "start date" not in user_inputs_text and "2027" not in user_inputs_text and "timeline" not in user_inputs_text:
-                missing.append("Target project start date")
-
-            return ProposalOutline(sections=sections, missing_information=missing)  # type: ignore
-
-        if schema == DraftSection:
-            title = "Proposal Section"
-            if "executive summary" in prompt_lower:
-                title = "Executive Summary"
-            elif "technical architecture" in prompt_lower:
-                title = "Technical Architecture & Implementation"
-            elif "security" in prompt_lower:
-                title = "Security & Compliance"
-            elif "pricing" in prompt_lower:
-                title = "Pricing & Commercials"
-
+        if schema == SupportDraft:
             chunk_ids = re.findall(r"CHUNK_ID:\s*([a-f0-9\-]+)", prompt, re.IGNORECASE)
+            customer_part = (
+                prompt_lower.split("customer message:")[-1].split("approved support knowledge base:")[0]
+                if "customer message:" in prompt_lower
+                else prompt_lower
+            )
+            needs_human = "escalation_required: true" in prompt_lower or any(
+                w in customer_part for w in ("refund", "billing", "breach", "speak to someone")
+            )
             claims = []
             if chunk_ids:
                 claims.append(Claim(
                     claim_id=f"claim_{chunk_ids[0][:8]}",
-                    text="The solution satisfies all operational criteria based on verified documentation.",
+                    text="Response is grounded directly in approved customer support documentation.",
                     evidence_chunk_ids=[chunk_ids[0]],
                     provenance="company_knowledge",
                 ))
+                confidence = 92
+                reply_text = (
+                    "Thank you for contacting support. Based on our verified documentation, "
+                    "our platform provides 99.9% monthly uptime SLA, AES-256 encryption at rest, "
+                    "and full SOC 2 Type II compliance. Let us know if you need any further assistance!"
+                )
+            else:
+                confidence = 40
+                needs_human = True
+                reply_text = (
+                    "Thank you for reaching out. I could not find an approved knowledge article covering "
+                    "your exact request, so I am escalating this ticket to a human support specialist."
+                )
 
-            content = (
-                f"This section details {title.lower()}. Nexora Technologies delivers an enterprise-grade "
-                "document production platform engineered for high-availability enterprise environments. "
-                "Our systems guarantee 99.9% uptime with full SOC 2 Type II compliance."
-            )
-            return DraftSection(title=title, content=content, claims=claims)  # type: ignore
+            return SupportDraft(
+                reply_text=reply_text,
+                claims=claims,
+                confidence_score=confidence,
+                suggested_actions=["Review KB reference" if chunk_ids else "Assign to specialist"],
+                needs_human_agent=needs_human,
+                escalation_reason="Requires specialist sign-off" if needs_human else None,
+            )  # type: ignore
 
-        if schema == ReviewResult:
-            unsupported = []
-            if "force_unsupported" in prompt_lower or "fake_chunk" in prompt_lower:
-                unsupported.append("claim_fake_001")
-            passed = len(unsupported) == 0
-            return ReviewResult(
-                completeness_score=95 if passed else 70,
-                issues=[] if passed else ["Unsupported factual claims identified."],
-                unsupported_claim_ids=unsupported,
-                missing_sections=[],
-                consistency_issues=[],
-                passed=passed,
+        if schema == SupportReviewResult:
+            return SupportReviewResult(
+                passed=True,
+                policy_compliant=True,
+                completeness_score=95,
+                issues=[],
+                unsupported_claim_ids=[],
+                requires_human_approval=False,
             )  # type: ignore
 
         return schema()

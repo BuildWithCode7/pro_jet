@@ -1,0 +1,12 @@
+SUPPORT KB: PLATFORM SLA, SECURITY & ACCOUNT FAQ
+
+1. MONTHLY UPTIME SLA
+Nexora Platform guarantees 99.9% monthly uptime for all Enterprise SaaS customers. Service credits are issued if monthly availability falls below 99.9%.
+
+2. SECURITY & COMPLIANCE
+- SOC 2 Type II certified with annual independent audits.
+- All customer data is encrypted at rest using AES-256 and in transit using TLS 1.3.
+- GDPR and ISO 27001 compliant.
+
+3. SINGLE SIGN-ON (SSO) & PASSWORD RESET
+Customers can enable SAML 2.0 SSO under Workspace Settings -> Security. Password resets can be triggered from the login page and expire after 15 minutes.
