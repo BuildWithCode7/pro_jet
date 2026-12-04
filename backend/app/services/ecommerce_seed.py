@@ -4,6 +4,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.ecommerce import Order, OrderItem, Product, ProductReview
+from app.services.ecommerce_catalog_extra import EXTRA_SEED_PRODUCTS
 
 
 SEED_PRODUCTS: list[dict] = [
@@ -403,31 +404,428 @@ SEED_PRODUCTS: list[dict] = [
         "is_featured": False,
         "is_bestseller": False,
     },
+    # --- Health & Medical Devices ---
+    {
+        "slug": "medcare-bp-monitor-pro",
+        "sku": "HL-BP-101",
+        "title": "MedCare AutoPro Digital Upper-Arm Blood Pressure Monitor (Large Backlit LCD, Wide Cuff)",
+        "brand": "MedCare",
+        "category": "Health & Medical",
+        "subcategory": "Medical Diagnostics",
+        "description": "Clinically validated oscillometric upper-arm blood pressure monitor featuring one-touch cuff inflation, 2-user x 120-reading memory bank, irregular heartbeat indicator, and wide-range cuff (22–42 cm).",
+        "highlights": [
+            "Clinically accurate systolic/diastolic BP & pulse rate readout in 35 seconds",
+            "Automatic irregular heartbeat & morning hypertension alert indicator",
+            "Includes wide 22-42 cm D-ring arm cuff, USB-C cable, 4x AA batteries & pouch",
+        ],
+        "specs": {
+            "Measurement Method": "Oscillometric Automatic Upper Arm",
+            "Cuff Circumference": "22 cm - 42 cm Universal Fit",
+            "Memory Storage": "240 Readings (2 Users x 120)",
+            "Power Source": "USB-C Cable or 4x AA Batteries",
+            "Certification": "FDA 510(k) / CE Clinical Grade",
+        },
+        "variants": [
+            {"name": "Cuff Kit", "options": ["Standard + Wide Cuff (22-42cm)", "Monitor + AC Adapter"]},
+        ],
+        "price": 49.00,
+        "mrp": 69.00,
+        "rating": 4.8,
+        "stock_qty": 38,
+        "badge": "ShopSphere Choice",
+        "delivery_days": 1,
+        "return_window_days": 30,
+        "warranty_months": 24,
+        "is_featured": True,
+        "is_bestseller": True,
+    },
+    {
+        "slug": "thermoscan-infrared-thermometer",
+        "sku": "HL-TH-202",
+        "title": "ThermoScan Clinical Non-Contact Infrared Forehead & Object Thermometer",
+        "brand": "MedCare",
+        "category": "Health & Medical",
+        "subcategory": "Thermometers",
+        "description": "Fast 1-second hygienic non-contact infrared sensor safe for infants, adults, and room/milk surface checks with color-coded tri-zone fever warning backlight and silent night mode.",
+        "highlights": [
+            "1-second rapid reading from 3 cm non-contact distance (+/-0.2C accuracy)",
+            "Tri-color fever backlight (Green normal, Amber elevated, Red high fever)",
+            "Stores last 32 temperature measurements with C / F toggle",
+        ],
+        "specs": {
+            "Reading Time": "1 Second",
+            "Measuring Range": "32.0C - 42.9C (Body) / 0C - 100C (Surface)",
+            "Display": "Backlit Night-View LED",
+            "Battery": "2x AAA Included",
+        },
+        "variants": [
+            {"name": "Pack", "options": ["Single Unit + Case", "Family Dual Pack"]},
+        ],
+        "price": 28.00,
+        "mrp": 42.00,
+        "rating": 4.7,
+        "stock_qty": 54,
+        "badge": "Best Seller",
+        "delivery_days": 1,
+        "return_window_days": 30,
+        "warranty_months": 12,
+        "is_featured": False,
+        "is_bestseller": True,
+    },
+    {
+        "slug": "oxipulse-fingertip-oximeter",
+        "sku": "HL-OX-303",
+        "title": "OxiPulse Pro OLED Fingertip Pulse Oximeter (SpO2 Blood Oxygen & Heart Rate)",
+        "brand": "OxiPulse",
+        "category": "Health & Medical",
+        "subcategory": "Respiratory Care",
+        "description": "Portable dual-wavelength LED/OLED blood oxygen saturation and pulse monitor with plethysmograph waveform, perfusion index display, and rotatable multi-directional readout for athletes and home care.",
+        "highlights": [
+            "Reads SpO2 (70%-100%), pulse rate (30-250 BPM) & perfusion index in 6 seconds",
+            "High-contrast dual-color rotating OLED screen visible in dark or sunlight",
+            "Hypoallergenic medical silicone finger chamber fits adults & kids 8+",
+        ],
+        "specs": {
+            "SpO2 Accuracy": "+/-2% (70%-100% range)",
+            "Display Type": "4-Direction Color OLED + Waveform",
+            "Auto Power-Off": "8 Seconds After Finger Removal",
+        },
+        "variants": [
+            {"name": "Finish", "options": ["Arctic White & Slate", "Midnight Black"]},
+        ],
+        "price": 24.00,
+        "mrp": 36.00,
+        "rating": 4.6,
+        "stock_qty": 45,
+        "badge": None,
+        "delivery_days": 1,
+        "return_window_days": 30,
+        "warranty_months": 12,
+        "is_featured": False,
+        "is_bestseller": False,
+    },
+    {
+        "slug": "safeguard-emergency-first-aid-kit",
+        "sku": "HL-FA-404",
+        "title": "SafeGuard 120-Piece Waterproof Hard-Shell Medical & Trauma First Aid Kit",
+        "brand": "SafeGuard",
+        "category": "Health & Medical",
+        "subcategory": "First Aid",
+        "description": "OSHA-compliant EVA water-resistant travel and home first aid case neatly partitioned with sterile gauze, antiseptic wipes, trauma shears, instant cold pack, butterfly closures, and blister dressings.",
+        "highlights": [
+            "120 hospital-grade sterile bandages, burn gel, shears, tweezers & tourniquet",
+            "Crush-resistant waterproof EVA zipper case weighs only 480g",
+            "Labeled mesh pockets for rapid emergency access in car, gym, or hiking",
+        ],
+        "specs": {
+            "Piece Count": "120 Sterile Medical Supplies",
+            "Case Material": "Waterproof EVA Hard Shell",
+            "Dimensions": "22 cm x 16 cm x 8 cm",
+        },
+        "variants": [
+            {"name": "Kit Edition", "options": ["120-Pc Home & Car", "240-Pc Family & Outdoor"]},
+        ],
+        "price": 32.00,
+        "mrp": 49.00,
+        "rating": 4.9,
+        "stock_qty": 27,
+        "badge": "ShopSphere Choice",
+        "delivery_days": 2,
+        "return_window_days": 30,
+        "warranty_months": 0,
+        "is_featured": True,
+        "is_bestseller": True,
+    },
+    # --- Workout Supplements & Sports Nutrition ---
+    {
+        "slug": "purewhey-isolate-chocolate-2kg",
+        "sku": "SP-WP-501",
+        "title": "PureWhey Gold 100% Grass-Fed Whey Protein Isolate Powder (2kg Tub, 27g Protein/Scoop)",
+        "brand": "PureWhey",
+        "category": "Workout Supplements",
+        "subcategory": "Protein Powder",
+        "description": "Cold-filtered micro-fraction whey protein isolate delivering 27g fast-absorbing complete protein, 6.2g natural BCAAs, and under 1g carbs & sugar per serving with zero artificial fillers or amino spiking.",
+        "highlights": [
+            "27g ultra-clean whey isolate + 5g+ glutamine precursors per 30g scoop",
+            "Digestive enzyme blend (Lactase + Bromelain) for zero bloating",
+            "Informed-Sport batch-tested free of banned substances",
+        ],
+        "specs": {
+            "Net Weight": "2 kg (66 Servings)",
+            "Protein Per Serving": "27g Protein / 118 kcal / <1g Sugar",
+            "Diet Type": "Vegetarian, Soy-Free, Gluten-Free",
+            "Shelf Life": "18 Months Sealed",
+        },
+        "variants": [
+            {"name": "Flavor", "options": ["Double Rich Chocolate", "Vanilla Bean", "Café Mocha"]},
+            {"name": "Size", "options": ["2 kg (66 Servings)", "1 kg (33 Servings)"]},
+        ],
+        "price": 68.00,
+        "mrp": 89.00,
+        "rating": 4.8,
+        "stock_qty": 11,
+        "badge": "Best Seller",
+        "delivery_days": 1,
+        "return_window_days": 15,
+        "warranty_months": 0,
+        "is_featured": True,
+        "is_bestseller": True,
+    },
+    {
+        "slug": "creapure-creatine-monohydrate",
+        "sku": "SP-CR-502",
+        "title": "MuscleLab 100% Pure Micronized Creatine Monohydrate (500g / 100 Servings, Unflavored)",
+        "brand": "MuscleLab",
+        "category": "Workout Supplements",
+        "subcategory": "Creatine",
+        "description": "200-mesh pharmaceutical-grade micronized creatine monohydrate engineered for rapid water solubility and ATP cellular strength regeneration during explosive hypertrophy and sprint sets.",
+        "highlights": [
+            "5g pure micronized creatine monohydrate per calibrated scoop — zero fillers",
+            "Dissolves smoothly in water, juice, or whey shakes without gritty residue",
+            "Supports lean strength output, power recovery & muscle hydration",
+        ],
+        "specs": {
+            "Net Weight": "500g (100 Servings)",
+            "Mesh Grade": "200-Mesh Ultra Micronized",
+            "Purity": "99.9% HPLC Verified Monohydrate",
+            "Flavor": "Unflavored (Mixes Anywhere)",
+        },
+        "variants": [
+            {"name": "Pack Size", "options": ["500g (100 Servings)", "250g (50 Servings)"]},
+        ],
+        "price": 29.00,
+        "mrp": 42.00,
+        "rating": 4.9,
+        "stock_qty": 66,
+        "badge": "ShopSphere Choice",
+        "delivery_days": 1,
+        "return_window_days": 15,
+        "warranty_months": 0,
+        "is_featured": True,
+        "is_bestseller": True,
+    },
+    {
+        "slug": "nitroboost-preworkout-berry",
+        "sku": "SP-PW-503",
+        "title": "NitroBoost Clinical Pre-Workout Energy + Stainless Steel Gym Shaker Combo (30 Servings)",
+        "brand": "MuscleLab",
+        "category": "Workout Supplements",
+        "subcategory": "Pre-Workout",
+        "description": "Full-disclosure pre-training formula uniting 6000mg L-Citrulline Malate, 3200mg Beta-Alanine, and 200mg smooth natural caffeine + L-Theanine bundled with a double-wall 700ml steel shaker bottle.",
+        "highlights": [
+            "6g L-Citrulline pump matrix + 3.2g endurance Beta-Alanine (no proprietary blends)",
+            "Clean energy focus without post-workout crash",
+            "Includes leakproof 700ml stainless steel shaker with wire whisk ball",
+        ],
+        "specs": {
+            "Servings": "30 Servings + 700ml Shaker",
+            "Caffeine": "200mg Natural Green Tea + L-Theanine",
+            "Sugar": "0g Zero Sugar",
+        },
+        "variants": [
+            {"name": "Flavor", "options": ["Wild Berry Punch", "Blue Raspberry", "Watermelon Ice"]},
+        ],
+        "price": 39.00,
+        "mrp": 55.00,
+        "rating": 4.7,
+        "stock_qty": 29,
+        "badge": "Top Deal",
+        "delivery_days": 2,
+        "return_window_days": 15,
+        "warranty_months": 0,
+        "is_featured": False,
+        "is_bestseller": True,
+    },
+    {
+        "slug": "vitalcore-omega3-multivitamin-pack",
+        "sku": "SP-MV-504",
+        "title": "VitalCore Triple-Strength Omega-3 Fish Oil + Men's/Women's Daily Multivitamin Pack",
+        "brand": "VitalCore",
+        "category": "Workout Supplements",
+        "subcategory": "Vitamins & Recovery",
+        "description": "Complete joint, heart, and immune recovery duo combining molecularly distilled enteric-coated Omega-3 (900mg EPA/DHA) softgels with a 24-vitamin/mineral methylated active lifestyle multivitamin.",
+        "highlights": [
+            "Enteric-coated lemon-infused Omega-3 softgels — zero fishy aftertaste",
+            "Methylated B-Complex, Vitamin D3+K2, Magnesium & Zinc Chelate",
+            "60-day wellness combo supply (120 Omega-3 softgels + 60 multis)",
+        ],
+        "specs": {
+            "Supply": "60-Day Value Stack",
+            "EPA / DHA Per Serving": "540mg EPA / 360mg DHA",
+            "Testing": "Heavy-Metal & Mercury Purified",
+        },
+        "variants": [
+            {"name": "Formula", "options": ["Active Stack (Men & Women)", "Sport High-Potency"]},
+        ],
+        "price": 34.00,
+        "mrp": 48.00,
+        "rating": 4.8,
+        "stock_qty": 82,
+        "badge": "Trending",
+        "delivery_days": 1,
+        "return_window_days": 15,
+        "warranty_months": 0,
+        "is_featured": False,
+        "is_bestseller": False,
+    },
+    # --- Expanded Clothing & Apparel ---
+    {
+        "slug": "threadcraft-oxford-button-shirt",
+        "sku": "FA-SH-310",
+        "title": "ThreadCraft Tailored 100% Combed Cotton Oxford Button-Down Long Sleeve Shirt",
+        "brand": "ThreadCraft",
+        "category": "Fashion & Apparel",
+        "subcategory": "Shirts",
+        "description": "Timeless textured basketweave cotton Oxford shirt cut with a versatile modern regular-tailored silhouette, reinforced lock-stitch buttons, back box pleat, and wrinkle-smoothing enzyme wash.",
+        "highlights": [
+            "100% long-staple breathable brushed Oxford cotton",
+            "Button-down collar works cleanly untucked or under blazers",
+            "Pre-washed for soft feel from day one with minimal ironing",
+        ],
+        "specs": {
+            "Fabric": "100% Combed Oxford Cotton",
+            "Fit": "Modern Regular Fit",
+            "Sleeve": "Long Sleeve Barrel Cuff",
+        },
+        "variants": [
+            {"name": "Size", "options": ["S", "M", "L", "XL", "XXL"]},
+            {"name": "Color", "options": ["Sky Blue", "Crisp White", "Soft Sage"]},
+        ],
+        "price": 44.00,
+        "mrp": 65.00,
+        "rating": 4.7,
+        "stock_qty": 90,
+        "badge": "Best Seller",
+        "delivery_days": 2,
+        "return_window_days": 30,
+        "warranty_months": 0,
+        "is_featured": True,
+        "is_bestseller": True,
+    },
+    {
+        "slug": "denimforge-slim-stretch-jeans",
+        "sku": "FA-JN-312",
+        "title": "DenimForge Comfort-Flex Indigo Selvedge Slim-Fit Stretch Denim Jeans",
+        "brand": "DenimForge",
+        "category": "Fashion & Apparel",
+        "subcategory": "Jeans & Bottoms",
+        "description": "12.5oz ringspun cotton twill woven with 2% recovery elastane so jeans stay sharp all day without knee bagging, finished with antique copper rivets and five utility pockets.",
+        "highlights": [
+            "98% organic indigo cotton + 2% flex stretch elastane",
+            "Mid-rise slim tapered leg silhouette fits boots or sneakers",
+            "Reinforced YKK brass fly zipper and double-bar-tack belt loops",
+        ],
+        "specs": {
+            "Fabric": "12.5oz Cotton Stretch Denim (98/2)",
+            "Rise / Fit": "Mid-Rise Slim Tapered",
+            "Wash": "Deep Raw Indigo Wash",
+        },
+        "variants": [
+            {"name": "Waist", "options": ["30W", "32W", "34W", "36W", "38W"]},
+            {"name": "Wash", "options": ["Deep Indigo", "Charcoal Rinse", "Vintage Mid Blue"]},
+        ],
+        "price": 58.00,
+        "mrp": 88.00,
+        "rating": 4.6,
+        "stock_qty": 64,
+        "badge": "Top Deal",
+        "delivery_days": 2,
+        "return_window_days": 30,
+        "warranty_months": 0,
+        "is_featured": False,
+        "is_bestseller": True,
+    },
+    {
+        "slug": "aerodry-athletic-training-tee",
+        "sku": "FA-TS-314",
+        "title": "AeroDry Moisture-Wicking Breathable Mesh Performance Gym & Running T-Shirt",
+        "brand": "StrideRun",
+        "category": "Fashion & Apparel",
+        "subcategory": "Activewear",
+        "description": "Featherweight micro-perforated polyester-spandex training shirt engineered to pull sweat away cleanly, featuring underarm gusset ventilation, anti-odor silver finish, and chafe-free flatlock seams.",
+        "highlights": [
+            "Rapid sweat-wicking 4-way stretch technical mesh fabric",
+            "Flatlock anti-chafe seams and reflective back trim",
+            "Anti-odor treatment stays fresh across heavy gym & cardio sessions",
+        ],
+        "specs": {
+            "Material": "90% Recycled Micro-Poly / 10% Spandex",
+            "Weight": "145 GSM Lightweight",
+            "Fit": "Athletic Sculpted Fit",
+        },
+        "variants": [
+            {"name": "Size", "options": ["S", "M", "L", "XL", "XXL"]},
+            {"name": "Color", "options": ["Deep Navy", "Stealth Black", "Slate Heather"]},
+        ],
+        "price": 26.00,
+        "mrp": 39.00,
+        "rating": 4.8,
+        "stock_qty": 110,
+        "badge": "Best Seller",
+        "delivery_days": 1,
+        "return_window_days": 30,
+        "warranty_months": 0,
+        "is_featured": False,
+        "is_bestseller": True,
+    },
+    {
+        "slug": "alpineguard-lightweight-puffer-jacket",
+        "sku": "FA-JK-316",
+        "title": "AlpineGuard Quilted Water-Resistant Insulated Packable Hooded Puffer Jacket",
+        "brand": "UrbanWeave",
+        "category": "Fashion & Apparel",
+        "subcategory": "Outerwear & Jackets",
+        "description": "All-weather quilted ripstop nylon jacket filled with ultra-warm vegan down-alternative insulation, featuring DWR rain-repellent coating, fleece-lined zip hand pockets, and an adjustable storm hood.",
+        "highlights": [
+            "Windproof & DWR water-resistant micro-ripstop matte shell",
+            "Compresses neatly into included travel stuff sack (420g)",
+            "Two zippered outer handwarmer pockets + two deep interior stash pockets",
+        ],
+        "specs": {
+            "Shell": "100% Ripstop Nylon with DWR Finish",
+            "Insulation": "Recycled Thermal Lofty Fill (-10C Rated)",
+            "Closure": "Heavy-Duty Two-Way Storm Zip",
+        },
+        "variants": [
+            {"name": "Size", "options": ["S", "M", "L", "XL", "XXL"]},
+            {"name": "Color", "options": ["Matte Charcoal Black", "Alpine Olive", "Deep Navy"]},
+        ],
+        "price": 84.00,
+        "mrp": 129.00,
+        "rating": 4.8,
+        "stock_qty": 14,
+        "badge": "ShopSphere Choice",
+        "delivery_days": 2,
+        "return_window_days": 30,
+        "warranty_months": 12,
+        "is_featured": True,
+        "is_bestseller": True,
+    },
 ]
+
+SEED_PRODUCTS.extend(EXTRA_SEED_PRODUCTS)
 
 
 async def ensure_store_seeded(db: AsyncSession, organization_id: uuid.UUID) -> None:
-    """Idempotently populate the multi-category Amazon/Flipkart catalog and sample orders."""
+    """Idempotently populate and reconcile the full multi-category catalog and sample orders."""
     seeded_slugs = {p["slug"] for p in SEED_PRODUCTS}
-    count_res = await db.execute(
-        select(func.count()).select_from(Product).where(Product.organization_id == organization_id)
+    existing_prods = list(
+        (await db.execute(select(Product).where(Product.organization_id == organization_id))).scalars().all()
     )
-    if (count_res.scalar() or 0) > 0:
-        # Upgrade any legacy .svg product URLs from earlier dev runs to real AI studio .jpg photos
-        existing_prods = list(
-            (await db.execute(select(Product).where(Product.organization_id == organization_id))).scalars().all()
-        )
-        changed = False
-        for prod in existing_prods:
-            if prod.slug in seeded_slugs and prod.image_url.endswith(".svg"):
-                new_url = f"/products/{prod.slug}.jpg"
-                prod.image_url = new_url
-                prod.gallery_urls = [new_url]
-                changed = True
-            elif prod.slug not in seeded_slugs and prod.image_url.endswith(".svg"):
-                await db.delete(prod)
-                changed = True
+    existing_by_slug = {prod.slug: prod for prod in existing_prods}
 
+    changed = False
+    for prod in existing_prods:
+        if prod.slug in seeded_slugs and prod.image_url.endswith(".svg"):
+            new_url = f"/products/{prod.slug}.jpg"
+            prod.image_url = new_url
+            prod.gallery_urls = [new_url]
+            changed = True
+        elif prod.slug not in seeded_slugs and prod.image_url.endswith(".svg"):
+            await db.delete(prod)
+            changed = True
+
+    if existing_prods:
         existing_items = list(
             (
                 await db.execute(
@@ -444,12 +842,12 @@ async def ensure_store_seeded(db: AsyncSession, organization_id: uuid.UUID) -> N
                 item.image_url = f"/products/{item.product_slug}.jpg"
                 changed = True
 
-        if changed:
-            await db.commit()
-        return
-
-    products_by_slug: dict[str, Product] = {}
+    # Upsert any newly added SEED_PRODUCTS not yet present in DB (preserves existing orders & edits)
+    products_by_slug: dict[str, Product] = dict(existing_by_slug)
+    inserted_any = False
     for idx, p in enumerate(SEED_PRODUCTS):
+        if p["slug"] in existing_by_slug:
+            continue
         discount = max(0, int(round((1 - (p["price"] / p["mrp"])) * 100)))
         img = f"/products/{p['slug']}.jpg"
         prod = Product(
@@ -485,8 +883,9 @@ async def ensure_store_seeded(db: AsyncSession, organization_id: uuid.UUID) -> N
         )
         db.add(prod)
         products_by_slug[p["slug"]] = prod
+        inserted_any = True
+        changed = True
 
-        # Seed realistic verified reviews
         db.add(
             ProductReview(
                 organization_id=organization_id,
@@ -511,6 +910,11 @@ async def ensure_store_seeded(db: AsyncSession, organization_id: uuid.UUID) -> N
                 helpful_count=8 + idx,
             )
         )
+
+    if existing_prods:
+        if changed:
+            await db.commit()
+        return
 
     await db.flush()
 

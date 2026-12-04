@@ -19,13 +19,20 @@ async def test_ecommerce_catalog_checkout_tracking_and_returns(test_db, monkeypa
     try:
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-            # 1. Catalog metadata triggers automatic store seeding across categories
+            # 1. Catalog metadata triggers automatic store seeding across all 6 departments (60 products)
             meta_res = await client.get("/api/v1/store/meta")
             assert meta_res.status_code == 200, meta_res.text
             meta = meta_res.json()
-            assert meta["total_products"] >= 12
+            assert meta["total_products"] >= 60
             category_names = {c["name"] for c in meta["categories"]}
-            assert {"Electronics", "Mobiles & Laptops", "Fashion & Apparel", "Home & Kitchen"}.issubset(category_names)
+            assert {
+                "Electronics",
+                "Mobiles & Laptops",
+                "Fashion & Apparel",
+                "Home & Kitchen",
+                "Health & Medical",
+                "Workout Supplements",
+            }.issubset(category_names)
 
             # 2. Search, filter, and sort products + verify real AI .jpg images & stock present
             search_res = await client.get(

@@ -40,6 +40,8 @@ export default function RootLayout({
                   <li><Link href="/?category=Electronics" className="hover:text-white">Electronics</Link></li>
                   <li><Link href="/?category=Mobiles%20%26%20Laptops" className="hover:text-white">Mobiles &amp; Laptops</Link></li>
                   <li><Link href="/?category=Fashion%20%26%20Apparel" className="hover:text-white">Fashion &amp; Apparel</Link></li>
+                  <li><Link href="/?category=Health%20%26%20Medical" className="hover:text-white">Health &amp; Medical</Link></li>
+                  <li><Link href="/?category=Workout%20Supplements" className="hover:text-white">Workout Supplements</Link></li>
                   <li><Link href="/?category=Home%20%26%20Kitchen" className="hover:text-white">Home &amp; Kitchen</Link></li>
                 </ul>
               </div>

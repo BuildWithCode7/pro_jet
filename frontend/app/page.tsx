@@ -35,49 +35,70 @@ const HERO_SLIDES = [
     featuredImage: "/products/sonicpulse-anc-headphones.jpg",
   },
   {
-    badge: "FLIP-PRICE FLASH DEALS",
-    title: "Espresso Machines, Purifiers & Pro Gear",
+    badge: "HEALTH & MEDICAL ESSENTIALS",
+    title: "Clinical Monitors, Oximeters & First Aid",
     subtitle:
-      "Apply promo code WELCOME10 at checkout for an instant 10% OFF or SAVE50 for $50 OFF orders above $300.",
-    ctaLabel: "Explore Top Deals",
-    href: "/?deals=true",
-    gradient: "from-slate-900 via-emerald-950 to-slate-950",
-    accent: "text-emerald-400",
-    featuredImage: "/products/baristapro-espresso-maker.jpg",
+      "Shop FDA-cleared blood pressure monitors, contactless thermometers, OLED pulse oximeters & sterile emergency trauma kits.",
+    ctaLabel: "Shop Health & Medical",
+    href: "/?category=Health%20%26%20Medical",
+    gradient: "from-slate-950 via-cyan-950 to-slate-900",
+    accent: "text-cyan-400",
+    featuredImage: "/products/medcare-bp-monitor-pro.jpg",
   },
   {
-    badge: "SHOPSPHERE ASSURED",
-    title: "Flagship 5G Mobiles & Ultra-Slim Laptops",
+    badge: "SPORTS NUTRITION & FITNESS",
+    title: "Whey Isolate, Creatine & Pre-Workout",
     subtitle:
-      "Every listing displays real-time unit stock, verified seller warranties, 30-day easy returns, and live shipment tracking.",
-    ctaLabel: "Shop Mobiles & Laptops",
-    href: "/?category=Mobiles%20%26%20Laptops",
-    gradient: "from-zinc-950 via-orange-950 to-slate-950",
-    accent: "text-orange-400",
-    featuredImage: "/products/nova-x15-pro-5g-phone.jpg",
+      "Fuel recovery with lab-tested grass-fed whey isolate, pure micronized creatine, pre-workout combos & daily Omega-3 multis.",
+    ctaLabel: "Shop Supplements",
+    href: "/?category=Workout%20Supplements",
+    gradient: "from-zinc-950 via-rose-950 to-slate-950",
+    accent: "text-rose-400",
+    featuredImage: "/products/purewhey-isolate-chocolate-2kg.jpg",
+  },
+  {
+    badge: "ALL-SEASON FASHION & CLOTHING",
+    title: "Oxford Shirts, Stretch Denim & Outerwear",
+    subtitle:
+      "Upgrade your wardrobe with 420GSM hoodies, selvedge stretch denim, packable puffer jackets & performance training tees.",
+    ctaLabel: "Shop Clothing",
+    href: "/?category=Fashion%20%26%20Apparel",
+    gradient: "from-slate-900 via-emerald-950 to-slate-950",
+    accent: "text-emerald-400",
+    featuredImage: "/products/alpineguard-lightweight-puffer-jacket.jpg",
   },
 ];
 
 const CATEGORY_CARDS = [
   {
     name: "Electronics",
-    tagline: "ANC Headphones, 4K OLED & Keyboards",
+    tagline: "Headphones, 4K OLED & Keyboards",
     image: "/products/sonicpulse-anc-headphones.jpg",
   },
   {
     name: "Mobiles & Laptops",
-    tagline: "5G Phones, Laptops & Smartwatches",
+    tagline: "5G Phones, Laptops & Watches",
     image: "/products/zenbook-air-14-laptop.jpg",
   },
   {
     name: "Fashion & Apparel",
-    tagline: "Organic Hoodies, Sneakers & Packs",
-    image: "/products/striderun-cloudfoam-sneakers.jpg",
+    tagline: "Shirts, Jeans, Jackets & Shoes",
+    image: "/products/alpineguard-lightweight-puffer-jacket.jpg",
+  },
+  {
+    name: "Health & Medical",
+    tagline: "BP Monitors, Oximeters & Kits",
+    image: "/products/medcare-bp-monitor-pro.jpg",
+  },
+  {
+    name: "Workout Supplements",
+    tagline: "Whey Isolate, Creatine & Pre",
+    image: "/products/purewhey-isolate-chocolate-2kg.jpg",
   },
   {
     name: "Home & Kitchen",
     tagline: "20-Bar Espresso & Smart HEPA",
-    image: "/products/pureair-h13-smart-purifier.jpg",
+    image: "/products/baristapro-espresso-maker.jpg",
   },
 ];
 
@@ -113,6 +134,7 @@ function StorefrontContent() {
   const [wishlistOnly, setWishlistOnly] = useState<boolean>(urlWishlist);
   const [sort, setSort] = useState<string>("featured");
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [displayLimit, setDisplayLimit] = useState<number>(24);
 
   useEffect(() => {
     setSelectedCategory(urlCategory);
@@ -140,7 +162,10 @@ function StorefrontContent() {
           deals_only: dealsOnly,
           sort,
         });
-        if (active) setProducts(list);
+        if (active) {
+          setProducts(list);
+          setDisplayLimit(24);
+        }
       } catch (err) {
         console.error("Failed loading products:", err);
       } finally {
@@ -297,7 +322,7 @@ function StorefrontContent() {
 
         {/* Category Showcase Tiles */}
         {!hasActiveFilters && (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
             {CATEGORY_CARDS.map((card) => (
               <button
                 key={card.name}
@@ -560,10 +585,35 @@ function StorefrontContent() {
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-                {visibleProducts.map((product) => (
-                  <ProductCard key={product.id} product={product} />
-                ))}
+              <div className="space-y-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                  {visibleProducts.slice(0, displayLimit).map((product) => (
+                    <ProductCard key={product.id} product={product} />
+                  ))}
+                </div>
+
+                {visibleProducts.length > displayLimit && (
+                  <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+                    <span className="text-xs text-slate-600">
+                      Showing <strong>{Math.min(displayLimit, visibleProducts.length)}</strong> of{" "}
+                      <strong>{visibleProducts.length}</strong> catalog products
+                    </span>
+                    <div className="flex items-center space-x-2">
+                      <button
+                        onClick={() => setDisplayLimit((l) => l + 18)}
+                        className="px-4 py-2 rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-950 font-bold text-xs shadow-sm transition"
+                      >
+                        Load 18 More Products
+                      </button>
+                      <button
+                        onClick={() => setDisplayLimit(visibleProducts.length)}
+                        className="px-4 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-800 font-semibold text-xs transition"
+                      >
+                        Show All ({visibleProducts.length})
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
