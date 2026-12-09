@@ -112,6 +112,28 @@ export interface ReturnRequestRecord {
   created_at: string;
 }
 
+export interface SearchMatchProduct extends Product {
+  availability_status: string;
+  availability_reason: string;
+  matched_attributes: string[];
+  missing_attributes: string[];
+}
+
+export interface SearchAgentResponse {
+  thread_id: string;
+  status: string;
+  reply: string;
+  availability_verdict: string;
+  parsed_query: Record<string, any>;
+  total_catalog_checked: number;
+  exact_count: number;
+  partial_count: number;
+  out_of_stock_count: number;
+  matches: SearchMatchProduct[];
+  clarifying_question?: string | null;
+  follow_up_suggestions: string[];
+}
+
 export interface Order {
   id: string;
   order_number: string;
@@ -244,6 +266,17 @@ export const api = {
     payload: { reason: string; resolution_type: string; comments?: string }
   ) =>
     fetchJson<ReturnRequestRecord>(`/store/orders/${encodeURIComponent(orderRef)}/return`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  // AI Agents
+  searchAgent: (payload: {
+    query: string;
+    thread_id?: string | null;
+    clarifications?: Record<string, any>;
+  }) =>
+    fetchJson<SearchAgentResponse>("/agents/search", {
       method: "POST",
       body: JSON.stringify(payload),
     }),

@@ -13,6 +13,9 @@ Base URL: `/api/v1`
 - `POST /api/v1/store/orders/{order_ref}/cancel`: Cancel active shipment and mark refund state.
 - `POST /api/v1/store/orders/{order_ref}/return`: Request refund or replacement for delivered orders.
 
+## AI Agents
+- `POST /api/v1/agents/search`: Agent #1 (Product Search & Availability Agent) — extracts type, size, color, flavor, brand, and price via LangGraph, checks live warehouse stock & variants, and returns availability verdict with matched product details.
+
 ## Customer Support Bot
 - `POST /api/v1/support/chat`: Customer live chat turn (triage, KB retrieval, grounded reply or escalation).
 - `POST /api/v1/support/tickets`: Submit support ticket and generate grounded AI draft.

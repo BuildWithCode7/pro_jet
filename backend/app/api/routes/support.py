@@ -128,6 +128,8 @@ def _build_chat_response(ticket: SupportTicket, result: dict[str, Any]) -> ChatR
         status=result.get("workflow_status", ticket.status),
         reply=result.get("final_reply") or result.get("draft_reply", ""),
         citations=result.get("citations", []),
+        matched_products=result.get("matched_products", []),
+        search_parsed_query=result.get("search_parsed_query", {}),
         requires_escalation=bool(result.get("escalation_required", False)),
         escalation_reason=result.get("escalation_reason"),
         category=result.get("category", ticket.category),

@@ -58,6 +58,56 @@ def build_support_graph(
             "clarifying_questions": [],
         }
 
+    async def search_catalog(state: SupportState) -> dict[str, Any]:
+        """Run the Product Search Agent and persist a verified storefront response."""
+        res_state = await nodes.search_catalog_node(state)
+        org_uuid = uuid.UUID(str(state["organization_id"]))
+        ticket_uuid = uuid.UUID(str(state["ticket_id"]))
+        reply_text = res_state.get("final_reply", "")
+        r_hash = calculate_content_hash({"reply_text": reply_text, "matched_products": [p.get("sku") for p in res_state.get("matched_products", [])]})
+
+        msg = TicketMessage(
+            organization_id=org_uuid,
+            ticket_id=ticket_uuid,
+            sender_type="bot_sent",
+            content=reply_text,
+            content_hash=r_hash,
+            citations=[],
+            review_report={"search_parsed_query": res_state.get("search_parsed_query", {})},
+            is_approved=True,
+            approved_at=datetime.now(timezone.utc),
+        )
+        nodes.db.add(msg)
+
+        res_t = await nodes.db.execute(select(SupportTicket).where(SupportTicket.id == ticket_uuid))
+        ticket = res_t.scalar_one_or_none()
+        if ticket:
+            ticket.category = "product_search"
+            ticket.priority = state.get("priority", "low")
+            ticket.sentiment = state.get("sentiment", "neutral")
+            ticket.requires_escalation = False
+            ticket.status = "resolved"
+            ticket.current_reply_hash = r_hash
+            ticket.triage_metadata = {
+                **(state.get("triage") or {}),
+                "matched_count": len(res_state.get("matched_products", [])),
+            }
+
+        await nodes.db.commit()
+        await audit_service.record(
+            db=nodes.db,
+            organization_id=org_uuid,
+            action="support_product_search",
+            entity_type="support_ticket",
+            entity_id=ticket_uuid,
+            details={"matched_count": len(res_state.get("matched_products", []))},
+        )
+        return {
+            **res_state,
+            "reply_hash": r_hash,
+            "workflow_status": "resolved",
+        }
+
     async def retrieve_kb(state: SupportState) -> dict[str, Any]:
         return await nodes.retrieve_kb_node(state)
 
@@ -235,6 +285,7 @@ def build_support_graph(
 
     builder.add_node("triage", triage)
     builder.add_node("ask_clarification", ask_clarification)
+    builder.add_node("search_catalog", search_catalog)
     builder.add_node("retrieve_kb", retrieve_kb)
     builder.add_node("draft_reply", draft_reply)
     builder.add_node("review_reply", review_reply)
@@ -247,9 +298,14 @@ def build_support_graph(
     builder.add_conditional_edges(
         "triage",
         route_after_triage,
-        {"ask_clarification": "ask_clarification", "retrieve_kb": "retrieve_kb"},
+        {
+            "ask_clarification": "ask_clarification",
+            "search_catalog": "search_catalog",
+            "retrieve_kb": "retrieve_kb",
+        },
     )
     builder.add_edge("ask_clarification", "triage")
+    builder.add_edge("search_catalog", END)
     builder.add_edge("retrieve_kb", "draft_reply")
     builder.add_edge("draft_reply", "review_reply")
     builder.add_conditional_edges(

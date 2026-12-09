@@ -11,6 +11,8 @@ from passlib.context import CryptContext
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.agents.search_graph import build_search_graph
+from app.agents.search_nodes import SearchNodes
 from app.agents.support_graph import build_support_graph
 from app.agents.support_nodes import SupportNodes
 from app.config import get_settings
@@ -218,5 +220,16 @@ def get_support_graph(
     return build_support_graph(
         nodes=nodes,
         audit_service=audit_service,
+        checkpointer=global_memory_checkpointer,
+    )
+
+
+def get_search_graph(
+    db: AsyncSession = Depends(get_db),
+    llm: LLMService = Depends(get_llm_service),
+):
+    nodes = SearchNodes(db=db, llm=llm)
+    return build_search_graph(
+        nodes=nodes,
         checkpointer=global_memory_checkpointer,
     )

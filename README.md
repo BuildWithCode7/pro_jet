@@ -10,8 +10,9 @@ An Amazon / Flipkart-style multi-category e-commerce web application built with 
 - **Slide-Over Cart Drawer & Checkout (`/checkout`)**: Persistent cart & wishlist, free-shipping progress meter (`$50+`), quantity controls, promo code support (`WELCOME10`, `SAVE50`, `FREESHIP`), shipping address & payment methods (Card, UPI, NetBanking, COD), and instant Order Confirmation receipt.
 - **Orders & Live Shipment Tracking (`/orders`)**: Search by `ORD-...` order number, visual 6-step shipment stepper (`Placed -> Confirmed -> Packed -> Shipped -> Out for Delivery -> Delivered`), carrier tracking timeline (`ORD-2026-1001` through `ORD-2026-1004` pre-seeded), one-click **Cancel Order** (with automatic stock restoration), and **Return / Replace** workflow.
 
-## Phase 2 Ready: Governed Support Bot & Agent Desk
-- Live Customer Chat (`/chat`), Floating Storefront Support Widget, Support Agent Inbox (`/inbox`), and Store Policy Knowledge Base (`/knowledge`) powered by Groq / Ollama / Gemini and local `all-MiniLM-L6-v2` embeddings.
+## Phase 2: Multi-Agent Store & Support System
+- **Agent #1 — Product Search & Availability Agent (`/search-agent`, `POST /api/v1/agents/search`)**: LangGraph workflow (`parse_query` → `ask_clarification(interrupt)` | `execute_search` → `compose_answer`) that extracts product type, color, size, flavor/edition, brand, and price budget, queries live database stock & variant availability across all 60 SKUs, and surfaces exact matches, partial alternatives, or out-of-stock status directly in UI and chat.
+- **Governed Support & Escalation Agent (`/chat`, `/inbox`, `/knowledge`)**: Live Customer Chat & Floating Widget automatically route product availability questions to the Search Agent while routing SLA, billing, refund, and security queries through RAG (`all-MiniLM-L6-v2` + `pgvector`), deterministic citation validation, and SHA-256 hash-bound human escalation gates.
 
 ---
 

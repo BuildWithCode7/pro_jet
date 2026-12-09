@@ -2,9 +2,11 @@ from typing import Any
 
 
 def route_after_triage(state: dict[str, Any]) -> str:
-    """Pause for customer clarification when vital context is missing, else retrieve KB."""
+    """Pause for clarification, delegate catalog inquiries to Search Agent, or retrieve support KB."""
     if state.get("clarifying_questions"):
         return "ask_clarification"
+    if state.get("is_product_search"):
+        return "search_catalog"
     return "retrieve_kb"
 
 

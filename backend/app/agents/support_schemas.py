@@ -9,10 +9,11 @@ class Claim(BaseModel):
 
 
 class TicketTriage(BaseModel):
-    category: str = "general"  # billing, technical, account, security, general
+    category: str = "general"  # product_search, billing, technical, account, security, general
     priority: str = "medium"   # low, medium, high, urgent
     sentiment: str = "neutral" # positive, neutral, frustrated
     summary: str = ""
+    is_product_search: bool = False
     needs_clarification: bool = False
     clarifying_questions: list[str] = Field(default_factory=list)
     escalation_required: bool = False

@@ -13,6 +13,7 @@ import {
   Zap,
   ChevronDown,
   Boxes,
+  Sparkles,
 } from "lucide-react";
 import { useStore } from "@/components/StoreContext";
 
@@ -138,6 +139,15 @@ export default function Navbar() {
 
           {/* Right Marketplace Actions */}
           <nav className="flex items-center space-x-1.5 sm:space-x-2.5 shrink-0">
+            <Link
+              href="/search-agent"
+              className="hidden sm:flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-amber-400/40 text-xs font-bold text-amber-300 transition"
+              title="AI Product Search & Availability Agent"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+              <span>AI Search</span>
+            </Link>
+
             <Link
               href="/?wishlist=true"
               className="hidden sm:flex items-center space-x-1 px-2.5 py-1.5 rounded-lg hover:bg-slate-900 text-xs font-semibold transition"

@@ -49,6 +49,7 @@ export default function RootLayout({
                 <h4 className="font-bold text-white uppercase tracking-wider text-[11px]">Your Account</h4>
                 <ul className="space-y-1.5 text-slate-400">
                   <li><Link href="/orders" className="hover:text-white">Your Orders &amp; Tracking</Link></li>
+                  <li><Link href="/search-agent" className="hover:text-white">AI Search Agent</Link></li>
                   <li><Link href="/?wishlist=true" className="hover:text-white">Saved Wishlist</Link></li>
                   <li><Link href="/checkout" className="hover:text-white">Checkout &amp; Promos</Link></li>
                   <li><Link href="/chat" className="hover:text-white">24/7 Support Chat</Link></li>

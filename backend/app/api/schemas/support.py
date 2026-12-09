@@ -19,6 +19,8 @@ class ChatResponse(BaseModel):
     reply: str
     clarifying_questions: list[str] = Field(default_factory=list)
     citations: list[dict[str, Any]] = Field(default_factory=list)
+    matched_products: list[dict[str, Any]] = Field(default_factory=list)
+    search_parsed_query: dict[str, Any] = Field(default_factory=dict)
     requires_escalation: bool = False
     escalation_reason: str | None = None
     category: str = "general"

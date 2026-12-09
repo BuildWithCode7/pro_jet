@@ -21,12 +21,15 @@ class SupportState(TypedDict, total=False):
     category: str
     priority: str
     sentiment: str
+    is_product_search: bool
     clarifying_questions: list[str]
     escalation_required: bool
     escalation_reason: str | None
 
-    # Retrieval
+    # Retrieval & Catalog Search
     retrieved_chunks: list[dict[str, Any]]
+    search_parsed_query: dict[str, Any]
+    matched_products: list[dict[str, Any]]
 
     # Drafting & Citations
     draft_reply: str

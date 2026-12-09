@@ -2,25 +2,28 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { MessageSquare, X, Send, ShieldCheck, AlertTriangle } from "lucide-react";
-import { api } from "@/lib/api";
+import { MessageSquare, X, Send, ShieldCheck, AlertTriangle, ShoppingCart, Sparkles } from "lucide-react";
+import { api, SearchMatchProduct } from "@/lib/api";
+import { useStore } from "@/components/StoreContext";
 
 interface ChatMsg {
   role: "user" | "bot";
   text: string;
   citations?: any[];
+  matchedProducts?: SearchMatchProduct[];
   status?: string;
   ticketId?: string;
 }
 
 export default function ChatWidget() {
+  const { addToCart } = useStore();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [ticketId, setTicketId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMsg[]>([
     {
       role: "bot",
-      text: "Hi! Ask me anything about our platform, SLAs, security, or billing. Answers are grounded in verified documentation.",
+      text: "Hi! I'm ShopSphere AI. Ask me to search items by type, color, size, or budget (e.g., 'burgundy hoodie size L'), check stock, or get support help.",
     },
   ]);
   const [sending, setSending] = useState(false);
@@ -47,6 +50,7 @@ export default function ChatWidget() {
           role: "bot",
           text: res.reply,
           citations: res.citations,
+          matchedProducts: res.matched_products,
           status: res.status,
           ticketId: res.ticket_id,
         },
@@ -68,13 +72,13 @@ export default function ChatWidget() {
   return (
     <div className="fixed bottom-5 right-5 z-50">
       {open ? (
-        <div className="w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden max-h-[520px]">
+        <div className="w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden max-h-[540px]">
           <div className="bg-slate-900 text-white px-4 py-3 flex items-center justify-between">
             <div className="flex items-center space-x-2">
-              <MessageSquare className="w-4 h-4 text-emerald-400" />
+              <Sparkles className="w-4 h-4 text-amber-400" />
               <div>
-                <div className="text-xs font-bold">Customer Support Chat</div>
-                <div className="text-[10px] text-slate-300">Citation-verified AI + Agent escalation</div>
+                <div className="text-xs font-bold">ShopSphere AI Assistant</div>
+                <div className="text-[10px] text-slate-300">Product Search Agent + Support Help</div>
               </div>
             </div>
             <button onClick={() => setOpen(false)} className="text-slate-300 hover:text-white">
@@ -86,13 +90,55 @@ export default function ChatWidget() {
             {messages.map((m, idx) => (
               <div key={idx} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
                 <div
-                  className={`max-w-[85%] rounded-xl px-3 py-2 space-y-1.5 ${
+                  className={`max-w-[88%] rounded-xl px-3 py-2 space-y-2 ${
                     m.role === "user"
                       ? "bg-slate-900 text-white"
                       : "bg-white border border-slate-200 text-slate-800 shadow-sm"
                   }`}
                 >
                   <p className="whitespace-pre-wrap leading-relaxed">{m.text}</p>
+
+                  {m.matchedProducts && m.matchedProducts.length > 0 && (
+                    <div className="space-y-1.5 pt-1 border-t border-slate-100">
+                      {m.matchedProducts.slice(0, 3).map((p) => (
+                        <div
+                          key={p.id}
+                          className="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 border border-slate-200"
+                        >
+                          <Link
+                            href={`/products/${p.slug}`}
+                            onClick={() => setOpen(false)}
+                            className="flex items-center space-x-2 min-w-0 flex-1"
+                          >
+                            <img
+                              src={p.image_url}
+                              alt={p.title}
+                              className="w-10 h-10 rounded bg-white p-0.5 object-contain border border-slate-200 shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <p className="font-semibold text-[11px] text-slate-900 truncate">{p.title}</p>
+                              <p className="text-[10px] text-slate-600">
+                                <strong>${p.price.toFixed(2)}</strong> &bull;{" "}
+                                <span className={p.stock_qty > 0 ? "text-emerald-700 font-bold" : "text-red-600"}>
+                                  {p.stock_qty > 0 ? `${p.stock_qty} in stock` : "Out of Stock"}
+                                </span>
+                              </p>
+                            </div>
+                          </Link>
+                          <button
+                            type="button"
+                            disabled={p.stock_qty <= 0}
+                            onClick={() => addToCart(p, undefined, 1, false)}
+                            className="p-1.5 rounded bg-amber-400 hover:bg-amber-500 disabled:bg-slate-200 text-slate-950 shrink-0"
+                            title="Add to Cart"
+                          >
+                            <ShoppingCart className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
                   {m.citations && m.citations.length > 0 && (
                     <div className="pt-1 border-t border-slate-100 flex flex-wrap gap-1">
                       {m.citations.map((c, i) => (
@@ -106,6 +152,7 @@ export default function ChatWidget() {
                       ))}
                     </div>
                   )}
+
                   {(m.status === "escalated" || m.status === "pending_agent_review") && m.ticketId && (
                     <Link
                       href={`/tickets/${m.ticketId}`}
@@ -124,7 +171,7 @@ export default function ChatWidget() {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask a support question..."
+              placeholder="Search item (size, color) or ask support..."
               className="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900"
             />
             <button
@@ -139,10 +186,10 @@ export default function ChatWidget() {
       ) : (
         <button
           onClick={() => setOpen(true)}
-          className="inline-flex items-center space-x-2 px-4 py-3 rounded-full bg-slate-900 text-white shadow-lg hover:bg-slate-800 transition text-xs font-semibold"
+          className="inline-flex items-center space-x-2 px-4 py-3 rounded-full bg-slate-900 text-white shadow-lg hover:bg-slate-800 transition text-xs font-semibold border border-amber-400/30"
         >
-          <MessageSquare className="w-4 h-4 text-emerald-400" />
-          <span>Support Chat</span>
+          <MessageSquare className="w-4 h-4 text-amber-400" />
+          <span>ShopSphere AI Chat</span>
         </button>
       )}
     </div>
