@@ -2,7 +2,7 @@ import time
 from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agents.search_nodes import SearchNodes
+from app.agents.search_agent.search_nodes import SearchNodes
 from app.agents.support_schemas import SupportDraft, SupportReviewResult, TicketTriage
 from app.config import get_settings
 from app.llm.base import LLMService

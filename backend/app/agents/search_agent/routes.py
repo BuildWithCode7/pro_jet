@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from langgraph.types import Command
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.schemas.agents import SearchAgentRequest, SearchAgentResponse
+from app.agents.search_agent.api_schemas import SearchAgentRequest, SearchAgentResponse
 from app.database import get_db
 from app.dependencies import get_audit_service, get_current_user, get_search_graph
 from app.llm.base import LLMConfigurationError, LLMProviderError, LLMQuotaExceededError

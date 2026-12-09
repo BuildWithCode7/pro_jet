@@ -2,8 +2,8 @@ from typing import Any
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
-from app.agents.search_nodes import SearchNodes
-from app.agents.search_state import SearchState
+from app.agents.search_agent.search_nodes import SearchNodes
+from app.agents.search_agent.search_state import SearchState
 
 
 def _route_after_parse(state: SearchState) -> str:

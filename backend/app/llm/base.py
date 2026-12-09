@@ -409,7 +409,15 @@ class MockLLMProvider(BaseLLMProvider):
     def _mock_structured_output(prompt: str, schema: Type[T]) -> T:
         prompt_lower = prompt.lower()
 
-        from app.agents.search_schemas import ProductSearchQuery, SearchAgentAnswer
+        from app.agents.search_agent.mock_handlers import (
+            mock_compose_search_answer,
+            mock_is_product_search,
+            mock_parse_search_query,
+        )
+        from app.agents.search_agent.search_schemas import (
+            ProductSearchQuery,
+            SearchAgentAnswer,
+        )
         from app.agents.support_schemas import (
             Claim,
             TicketTriage,
@@ -418,176 +426,10 @@ class MockLLMProvider(BaseLLMProvider):
         )
 
         if schema == ProductSearchQuery:
-            q_part = prompt.split("USER_QUERY:")[-1].strip() if "USER_QUERY:" in prompt else prompt
-            q_low = q_part.lower()
-
-            product_type = None
-            for p_kw, mapped in [
-                ("blood pressure", "blood pressure monitor"),
-                ("bp monitor", "blood pressure monitor"),
-                ("thermometer", "thermometer"),
-                ("oximeter", "oximeter"),
-                ("first aid", "first aid"),
-                ("whey", "whey protein"),
-                ("protein", "whey protein"),
-                ("creatine", "creatine"),
-                ("pre-workout", "pre-workout"),
-                ("preworkout", "pre-workout"),
-                ("omega", "omega-3"),
-                ("multivitamin", "multivitamin"),
-                ("hoodie", "hoodie"),
-                ("oxford", "oxford shirt"),
-                ("shirt", "shirt"),
-                ("t-shirt", "t-shirt"),
-                ("tee", "t-shirt"),
-                ("jeans", "jeans"),
-                ("denim", "jeans"),
-                ("jacket", "jacket"),
-                ("puffer", "jacket"),
-                ("sneakers", "sneakers"),
-                ("shoes", "sneakers"),
-                ("backpack", "backpack"),
-                ("headphones", "headphones"),
-                ("earbuds", "earbuds"),
-                ("monitor", "monitor"),
-                ("keyboard", "keyboard"),
-                ("phone", "phone"),
-                ("smartphone", "phone"),
-                ("laptop", "laptop"),
-                ("watch", "smartwatch"),
-                ("espresso", "espresso"),
-                ("purifier", "purifier"),
-            ]:
-                if p_kw in q_low:
-                    product_type = mapped
-                    break
-
-            color = None
-            for col in (
-                "burgundy", "midnight navy", "sky blue", "alpine olive", "forest olive",
-                "sandstone", "charcoal", "indigo", "crimson", "emerald", "navy",
-                "black", "white", "olive", "cobalt", "sage", "blush", "rose",
-                "vanilla", "chocolate", "mocha", "copper", "mint", "gold",
-                "blue raspberry", "berry", "sapphire", "titanium",
-            ):
-                if col in q_low:
-                    color = col
-                    break
-
-            size = None
-            sm = re.search(
-                r"\bsize\s+(xxxl|3xl|4xl|xxl|2xl|xl|xs|s|m|l|small|medium|large|us\s*\d{1,2}|\d{2}w|\d{1,3}(?:\s*(?:kg|g|gb|tb|inch|ml|l))?|one size)\b",
-                q_low,
-            )
-            if sm:
-                raw_size = sm.group(1).strip()
-                size = (
-                    raw_size.upper()
-                    if len(raw_size) <= 4 or raw_size.startswith("us")
-                    else raw_size
-                )
-            else:
-                size_m = re.search(
-                    r"\b(xxxl|3xl|4xl|xxl|2xl|xl|xs|us\s*\d{1,2}|\d{2}w|\d+(?:\.\d+)?\s*(?:kg|g|gb|tb|inch|l))\b",
-                    q_low,
-                )
-                if size_m:
-                    raw_size = size_m.group(1).strip()
-                    size = (
-                        raw_size.upper()
-                        if raw_size in ("xxxl", "3xl", "4xl", "xxl", "2xl", "xl", "xs")
-                        or raw_size.startswith("us")
-                        else raw_size
-                    )
-
-            max_price = None
-            pm = re.search(r"(?:under|below|less than|<=|max)\s*\$?\s*(\d+(?:\.\d+)?)", q_low)
-            if pm:
-                max_price = float(pm.group(1))
-
-            brand = None
-            for br in (
-                "sonicpulse", "luminavision", "keycraft", "novatech", "urbanweave",
-                "striderun", "nomadpack", "baristacraft", "pureair", "medcare",
-                "oxipulse", "safeguard", "purewhey", "musclelab", "vitalcore",
-                "threadcraft", "denimforge",
-            ):
-                if br in q_low:
-                    brand = br
-                    break
-
-            kws = [
-                w for w in re.findall(r"[a-z0-9\-]{3,}", q_low)
-                if w not in {"have", "need", "want", "find", "search", "available", "availability", "stock", "size", "color", "under", "price", "with", "check", "looking", "please", "you", "any", "for", "the", "are"}
-            ][:6]
-
-            needs_clar = product_type is None and brand is None and len(kws) == 0
-            return ProductSearchQuery(
-                product_type=product_type,
-                brand=brand,
-                color=color,
-                size=size,
-                keywords=kws,
-                max_price=max_price,
-                needs_clarification=needs_clar,
-                clarifying_question=(
-                    "Could you tell me the item type, size, or color you'd like me to check in stock?"
-                    if needs_clar
-                    else None
-                ),
-            )  # type: ignore
+            return mock_parse_search_query(prompt)  # type: ignore
 
         if schema == SearchAgentAnswer:
-            raw_json = prompt.split("LIVE_INVENTORY_MATCHES:")[-1].strip() if "LIVE_INVENTORY_MATCHES:" in prompt else "[]"
-            try:
-                items = json.loads(raw_json)
-            except Exception:
-                items = []
-
-            if not items:
-                return SearchAgentAnswer(
-                    summary_reply=(
-                        "I searched our 60-product live catalog and could not find a matching item with those details. "
-                        "Try broadening the color, size, or product type."
-                    ),
-                    availability_verdict="not_found",
-                    follow_up_suggestions=["Search hoodies", "Search whey protein", "Search blood pressure monitor"],
-                )  # type: ignore
-
-            exact = [i for i in items if i.get("availability_status") == "available"]
-            partial = [i for i in items if i.get("availability_status") == "partial_match"]
-            top = exact[0] if exact else (partial[0] if partial else items[0])
-            opts_text = "; ".join(
-                f"{v.get('name')}: {', '.join(v.get('options', []))}"
-                for v in (top.get("variants") or [])
-            )
-
-            if exact:
-                reply = (
-                    f"Yes, available! {top['title']} (SKU: {top['sku']}) is in stock with "
-                    f"{top['stock_qty']} units ready to ship at ${top['price']:.2f} "
-                    f"(MRP ${top['mrp']:.2f}, {top['discount_percent']}% off). "
-                    f"{('Options: ' + opts_text + '. ') if opts_text else ''}"
-                    f"Delivers in {top['delivery_days']} day(s) with {top['return_window_days']}-day returns."
-                )
-                verdict = "available"
-            elif partial:
-                missing = ", ".join(top.get("missing_attributes") or [])
-                reply = (
-                    f"We have a close in-stock match: {top['title']} (SKU: {top['sku']}) with "
-                    f"{top['stock_qty']} units at ${top['price']:.2f}, though it differs on ({missing}). "
-                    f"{('Available options: ' + opts_text + '.') if opts_text else ''}"
-                )
-                verdict = "partial_match"
-            else:
-                reply = f"{top['title']} (SKU: {top['sku']}) is currently out of stock (0 units)."
-                verdict = "out_of_stock"
-
-            return SearchAgentAnswer(
-                summary_reply=reply,
-                availability_verdict=verdict,
-                follow_up_suggestions=[f"Check details for {top['sku']}"],
-            )  # type: ignore
+            return mock_compose_search_answer(prompt)  # type: ignore
 
         if schema == TicketTriage:
             msg_section = prompt_lower.split("customer message:")[-1] if "customer message:" in prompt_lower else prompt_lower
@@ -601,15 +443,6 @@ class MockLLMProvider(BaseLLMProvider):
             reason = None
             needs_clarification = False
             questions = []
-
-            search_triggers = (
-                "search", "find", "looking for", "do you have", "is there", "available",
-                "in stock", "stock", "hoodie", "shirt", "jeans", "jacket", "sneakers",
-                "whey", "protein", "creatine", "pre-workout", "omega", "oximeter",
-                "thermometer", "blood pressure", "bp monitor", "first aid", "headphones",
-                "laptop", "phone", "monitor", "keyboard", "espresso", "purifier",
-                "size ", "color ", "under $",
-            )
 
             if any(w in msg_section for w in ("refund", "billing", "invoice", "charge", "cancel")):
                 category = "billing"
@@ -627,7 +460,7 @@ class MockLLMProvider(BaseLLMProvider):
             elif any(w in msg_section for w in ("human", "agent", "representative", "speak to someone")):
                 escalation = True
                 reason = "Customer explicitly requested a human support specialist."
-            elif any(w in msg_section for w in search_triggers):
+            elif mock_is_product_search(msg_section):
                 category = "product_search"
                 priority = "low"
                 is_product_search = True

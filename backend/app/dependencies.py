@@ -11,8 +11,8 @@ from passlib.context import CryptContext
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agents.search_graph import build_search_graph
-from app.agents.search_nodes import SearchNodes
+from app.agents.search_agent.search_graph import build_search_graph
+from app.agents.search_agent.search_nodes import SearchNodes
 from app.agents.support_graph import build_support_graph
 from app.agents.support_nodes import SupportNodes
 from app.config import get_settings
