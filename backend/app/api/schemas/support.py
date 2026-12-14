@@ -21,6 +21,8 @@ class ChatResponse(BaseModel):
     citations: list[dict[str, Any]] = Field(default_factory=list)
     matched_products: list[dict[str, Any]] = Field(default_factory=list)
     search_parsed_query: dict[str, Any] = Field(default_factory=dict)
+    order_info: dict[str, Any] | None = None
+    return_info: dict[str, Any] | None = None
     requires_escalation: bool = False
     escalation_reason: str | None = None
     category: str = "general"

@@ -1,5 +1,6 @@
 import uuid
 from fastapi import APIRouter, Depends, HTTPException
+from langchain_core.messages import HumanMessage
 from langgraph.types import Command
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -41,6 +42,7 @@ async def run_product_search_agent(
             result = await search_graph.ainvoke(Command(resume=resume_payload), config=config)
         else:
             initial_state = {
+                "messages": [HumanMessage(content=body.query)],
                 "organization_id": str(user.organization_id),
                 "user_id": str(user.id),
                 "thread_id": thread_id,

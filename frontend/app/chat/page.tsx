@@ -20,8 +20,8 @@ interface ChatTurn {
 
 const SAMPLE_PROMPTS = [
   "Do you have a burgundy cotton hoodie in size L under $70?",
-  "Check if 2kg chocolate whey protein isolate is in stock",
-  "Looking for black wireless ANC headphones under $200",
+  "Track order ORD-2026-1003",
+  "Check return eligibility for order ORD-2026-1002",
   "I was charged twice on my latest invoice and need a refund.",
 ];
 
@@ -88,13 +88,25 @@ export default function LiveChatPortalPage() {
             Routes product inquiries to the live Search Agent &amp; routes policy/billing support through governed LangGraph agents.
           </p>
         </div>
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/search-agent"
-            className="inline-flex items-center px-3.5 py-2 rounded-lg text-xs font-bold bg-amber-400 hover:bg-amber-500 text-slate-950"
+            className="inline-flex items-center px-3 py-2 rounded-lg text-xs font-bold bg-amber-400 hover:bg-amber-500 text-slate-950"
           >
             <Sparkles className="w-3.5 h-3.5 mr-1.5" />
-            Search Agent Studio
+            Search Agent
+          </Link>
+          <Link
+            href="/order-agent"
+            className="inline-flex items-center px-3 py-2 rounded-lg text-xs font-bold bg-sky-100 hover:bg-sky-200 text-sky-900"
+          >
+            Order Agent
+          </Link>
+          <Link
+            href="/returns-agent"
+            className="inline-flex items-center px-3 py-2 rounded-lg text-xs font-bold bg-emerald-100 hover:bg-emerald-200 text-emerald-900"
+          >
+            Returns Agent
           </Link>
           {ticketId && (
             <Link

@@ -409,6 +409,18 @@ class MockLLMProvider(BaseLLMProvider):
     def _mock_structured_output(prompt: str, schema: Type[T]) -> T:
         prompt_lower = prompt.lower()
 
+        from app.agents.order_agent.mock_handlers import (
+            mock_compose_order_answer,
+            mock_is_order_query,
+            mock_parse_order_query,
+        )
+        from app.agents.order_agent.schemas import OrderAgentAnswer, OrderQuery
+        from app.agents.returns_agent.mock_handlers import (
+            mock_compose_return_answer,
+            mock_is_return_query,
+            mock_parse_return_query,
+        )
+        from app.agents.returns_agent.schemas import ReturnAgentAnswer, ReturnQuery
         from app.agents.search_agent.mock_handlers import (
             mock_compose_search_answer,
             mock_is_product_search,
@@ -431,6 +443,18 @@ class MockLLMProvider(BaseLLMProvider):
         if schema == SearchAgentAnswer:
             return mock_compose_search_answer(prompt)  # type: ignore
 
+        if schema == OrderQuery:
+            return mock_parse_order_query(prompt)  # type: ignore
+
+        if schema == OrderAgentAnswer:
+            return mock_compose_order_answer(prompt)  # type: ignore
+
+        if schema == ReturnQuery:
+            return mock_parse_return_query(prompt)  # type: ignore
+
+        if schema == ReturnAgentAnswer:
+            return mock_compose_return_answer(prompt)  # type: ignore
+
         if schema == TicketTriage:
             msg_section = prompt_lower.split("customer message:")[-1] if "customer message:" in prompt_lower else prompt_lower
             clarified = "customer clarifications:" in prompt_lower and "{}" not in prompt_lower.split("customer clarifications:")[-1].split("\n")[0]
@@ -439,12 +463,14 @@ class MockLLMProvider(BaseLLMProvider):
             priority = "medium"
             sentiment = "neutral"
             is_product_search = False
+            is_order_request = False
+            is_return_request = False
             escalation = False
             reason = None
             needs_clarification = False
             questions = []
 
-            if any(w in msg_section for w in ("refund", "billing", "invoice", "charge", "cancel")):
+            if any(w in msg_section for w in ("billing", "invoice", "charge", "charged twice", "double charge")):
                 category = "billing"
                 priority = "high"
                 escalation = True
@@ -455,6 +481,19 @@ class MockLLMProvider(BaseLLMProvider):
                 sentiment = "frustrated"
                 escalation = True
                 reason = "Urgent security incident escalation."
+            elif mock_is_return_query(msg_section):
+                category = "returns_refund"
+                priority = "low"
+                is_return_request = True
+            elif mock_is_order_query(msg_section):
+                category = "order_tracking"
+                priority = "low"
+                is_order_request = True
+            elif any(w in msg_section for w in ("refund", "cancel")):
+                category = "billing"
+                priority = "high"
+                escalation = True
+                reason = "Billing/refund policies require human support agent authorization."
             elif any(w in msg_section for w in ("soc 2", "sla", "uptime", "encryption", "password", "sso", "api")):
                 category = "technical"
             elif any(w in msg_section for w in ("human", "agent", "representative", "speak to someone")):
@@ -468,7 +507,7 @@ class MockLLMProvider(BaseLLMProvider):
             if any(w in msg_section for w in ("frustrated", "angry", "unacceptable", "broken")):
                 sentiment = "frustrated"
 
-            if not is_product_search and not clarified and any(w in msg_section for w in ("not working", "error", "broken", "issue")) and len(msg_section.strip()) < 80:
+            if not (is_product_search or is_order_request or is_return_request) and not clarified and any(w in msg_section for w in ("not working", "error", "broken", "issue")) and len(msg_section.strip()) < 80:
                 needs_clarification = True
                 questions = ["Which feature or endpoint are you experiencing this issue with?", "What error code or message is displayed?"]
 
@@ -478,6 +517,8 @@ class MockLLMProvider(BaseLLMProvider):
                 sentiment=sentiment,
                 summary=msg_section.strip()[:120],
                 is_product_search=is_product_search,
+                is_order_request=is_order_request,
+                is_return_request=is_return_request,
                 needs_clarification=needs_clarification,
                 clarifying_questions=questions,
                 escalation_required=escalation,

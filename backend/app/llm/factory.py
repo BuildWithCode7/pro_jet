@@ -8,6 +8,9 @@ from app.llm.base import (
     OllamaLLMProvider,
     OpenAIOptionalProvider,
 )
+from app.llm.chat_model import create_chat_model
+
+__all__ = ["create_llm_provider", "create_chat_model"]
 
 
 def create_llm_provider(

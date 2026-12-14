@@ -1,7 +1,13 @@
-from typing import Any, TypedDict
+from typing import Any
+from langgraph.graph import MessagesState
 
 
-class SearchState(TypedDict, total=False):
+class SearchState(MessagesState, total=False):
+    """
+    Search Agent state extending LangGraph MessagesState (add_messages reducer)
+    with structured filter and inventory tracking fields.
+    """
+
     organization_id: str
     user_id: str
     thread_id: str

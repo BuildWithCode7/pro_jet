@@ -228,7 +228,13 @@ export default function Navbar() {
             </Link>
           </div>
           <div className="hidden lg:flex items-center space-x-3 text-[11px] text-slate-300 whitespace-nowrap pl-4">
-            <span className="text-emerald-400 font-semibold">Promo: WELCOME10 (10% OFF)</span>
+            <Link href="/order-agent" className="text-sky-300 hover:text-white font-semibold">
+              Order AI
+            </Link>
+            <span>&bull;</span>
+            <Link href="/returns-agent" className="text-emerald-300 hover:text-white font-semibold">
+              Returns AI
+            </Link>
             <span>&bull;</span>
             <Link href="/inbox" className="hover:text-white">
               Agent Inbox

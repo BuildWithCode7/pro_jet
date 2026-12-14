@@ -22,14 +22,18 @@ class SupportState(TypedDict, total=False):
     priority: str
     sentiment: str
     is_product_search: bool
+    is_order_request: bool
+    is_return_request: bool
     clarifying_questions: list[str]
     escalation_required: bool
     escalation_reason: str | None
 
-    # Retrieval & Catalog Search
+    # Retrieval, Catalog Search, Orders & Returns
     retrieved_chunks: list[dict[str, Any]]
     search_parsed_query: dict[str, Any]
     matched_products: list[dict[str, Any]]
+    order_info: dict[str, Any] | None
+    return_info: dict[str, Any] | None
 
     # Drafting & Citations
     draft_reply: str

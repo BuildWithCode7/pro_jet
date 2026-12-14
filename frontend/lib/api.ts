@@ -134,6 +134,31 @@ export interface SearchAgentResponse {
   follow_up_suggestions: string[];
 }
 
+export interface OrderAgentResponse {
+  thread_id: string;
+  status: string;
+  action_taken: string;
+  reply: string;
+  parsed_query: Record<string, any>;
+  order?: Record<string, any> | null;
+  orders: Record<string, any>[];
+  clarifying_question?: string | null;
+  follow_up_suggestions: string[];
+}
+
+export interface ReturnAgentResponse {
+  thread_id: string;
+  status: string;
+  eligibility_status: string;
+  reply: string;
+  parsed_query: Record<string, any>;
+  order?: Record<string, any> | null;
+  return_record?: Record<string, any> | null;
+  policy_summary: Record<string, any>;
+  clarifying_question?: string | null;
+  follow_up_suggestions: string[];
+}
+
 export interface Order {
   id: string;
   order_number: string;
@@ -277,6 +302,28 @@ export const api = {
     clarifications?: Record<string, any>;
   }) =>
     fetchJson<SearchAgentResponse>("/agents/search", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  orderAgent: (payload: {
+    query: string;
+    thread_id?: string | null;
+    confirm?: boolean | null;
+    clarifications?: Record<string, any>;
+  }) =>
+    fetchJson<OrderAgentResponse>("/agents/orders", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  returnsAgent: (payload: {
+    query: string;
+    thread_id?: string | null;
+    confirm?: boolean | null;
+    clarifications?: Record<string, any>;
+  }) =>
+    fetchJson<ReturnAgentResponse>("/agents/returns", {
       method: "POST",
       body: JSON.stringify(payload),
     }),

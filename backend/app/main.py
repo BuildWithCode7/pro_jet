@@ -3,7 +3,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import get_settings
 from app.database import engine, Base
-from app.agents.search_agent import router as search_agent_router
+from app.agents.order_agent.routes import router as order_agent_router
+from app.agents.returns_agent.routes import router as returns_agent_router
+from app.agents.search_agent.routes import router as search_agent_router
+from app.agents.supervisor.routes import router as supervisor_router
 from app.api.routes import auth, ecommerce, knowledge, support
 
 settings = get_settings()
@@ -40,6 +43,9 @@ app.add_middleware(
 app.include_router(auth.router, prefix="/api/v1/auth", tags=["Authentication"])
 app.include_router(ecommerce.router, prefix="/api/v1/store", tags=["E-Commerce Store"])
 app.include_router(search_agent_router, prefix="/api/v1/agents", tags=["AI Agents"])
+app.include_router(order_agent_router, prefix="/api/v1/agents", tags=["AI Agents"])
+app.include_router(returns_agent_router, prefix="/api/v1/agents", tags=["AI Agents"])
+app.include_router(supervisor_router, prefix="/api/v1/agents", tags=["AI Agents"])
 app.include_router(support.router, prefix="/api/v1/support", tags=["Customer Support"])
 app.include_router(knowledge.router, prefix="/api/v1/knowledge", tags=["Knowledge"])
 

@@ -19,6 +19,6 @@ venv/
 # Frontend build & packages
 node_modules/
 .next/
-
+Agentic-LanggraphCrash-course/
 # Office temporary lock files
 ~$*

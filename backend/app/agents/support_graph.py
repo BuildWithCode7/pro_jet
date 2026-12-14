@@ -108,6 +108,57 @@ def build_support_graph(
             "workflow_status": "resolved",
         }
 
+    async def _run_order_or_return_delegate(state: SupportState, mode: str) -> dict[str, Any]:
+        """Run Order or Returns agent, save bot_sent message, update ticket, and record audit."""
+        res_state = (
+            await nodes.order_support_node(state)
+            if mode == "order_tracking"
+            else await nodes.returns_support_node(state)
+        )
+        org_uuid = uuid.UUID(str(state["organization_id"]))
+        ticket_uuid = uuid.UUID(str(state["ticket_id"]))
+        reply_text = res_state.get("final_reply", "")
+        r_hash = calculate_content_hash({"reply_text": reply_text, "mode": mode})
+
+        nodes.db.add(
+            TicketMessage(
+                organization_id=org_uuid,
+                ticket_id=ticket_uuid,
+                sender_type="bot_sent",
+                content=reply_text,
+                content_hash=r_hash,
+                citations=[],
+                review_report={"delegate_agent": mode},
+                is_approved=True,
+                approved_at=datetime.now(timezone.utc),
+            )
+        )
+        res_t = await nodes.db.execute(select(SupportTicket).where(SupportTicket.id == ticket_uuid))
+        ticket = res_t.scalar_one_or_none()
+        if ticket:
+            ticket.category = mode
+            ticket.priority = state.get("priority", "low")
+            ticket.sentiment = state.get("sentiment", "neutral")
+            ticket.requires_escalation = False
+            ticket.status = "resolved"
+            ticket.current_reply_hash = r_hash
+        await nodes.db.commit()
+        await audit_service.record(
+            db=nodes.db,
+            organization_id=org_uuid,
+            action=f"support_{mode}",
+            entity_type="support_ticket",
+            entity_id=ticket_uuid,
+            details={"delegate_agent": mode},
+        )
+        return {**res_state, "reply_hash": r_hash, "workflow_status": "resolved"}
+
+    async def order_lookup(state: SupportState) -> dict[str, Any]:
+        return await _run_order_or_return_delegate(state, "order_tracking")
+
+    async def returns_lookup(state: SupportState) -> dict[str, Any]:
+        return await _run_order_or_return_delegate(state, "returns_refund")
+
     async def retrieve_kb(state: SupportState) -> dict[str, Any]:
         return await nodes.retrieve_kb_node(state)
 
@@ -286,6 +337,8 @@ def build_support_graph(
     builder.add_node("triage", triage)
     builder.add_node("ask_clarification", ask_clarification)
     builder.add_node("search_catalog", search_catalog)
+    builder.add_node("order_lookup", order_lookup)
+    builder.add_node("returns_lookup", returns_lookup)
     builder.add_node("retrieve_kb", retrieve_kb)
     builder.add_node("draft_reply", draft_reply)
     builder.add_node("review_reply", review_reply)
@@ -301,11 +354,15 @@ def build_support_graph(
         {
             "ask_clarification": "ask_clarification",
             "search_catalog": "search_catalog",
+            "order_lookup": "order_lookup",
+            "returns_lookup": "returns_lookup",
             "retrieve_kb": "retrieve_kb",
         },
     )
     builder.add_edge("ask_clarification", "triage")
     builder.add_edge("search_catalog", END)
+    builder.add_edge("order_lookup", END)
+    builder.add_edge("returns_lookup", END)
     builder.add_edge("retrieve_kb", "draft_reply")
     builder.add_edge("draft_reply", "review_reply")
     builder.add_conditional_edges(

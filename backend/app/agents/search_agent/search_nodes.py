@@ -1,6 +1,8 @@
 import json
 import time
 from typing import Any
+
+from langchain_core.messages import AIMessage, HumanMessage
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.search_agent.product_search import search_store_inventory
@@ -76,6 +78,16 @@ def _resolve_verdict(state: dict[str, Any], llm_verdict: str) -> str:
     return llm_verdict
 
 
+def _extract_user_query(state: dict[str, Any]) -> str:
+    """Read user_query from state or fall back to the latest HumanMessage in MessagesState."""
+    if state.get("user_query"):
+        return str(state["user_query"])
+    for msg in reversed(state.get("messages") or []):
+        if isinstance(msg, HumanMessage):
+            return str(msg.content)
+    return ""
+
+
 class SearchNodes:
     """Three-step workflow nodes for Agent #1: Parse -> Search Inventory -> Compose Reply."""
 
@@ -87,9 +99,11 @@ class SearchNodes:
         """Extract structured shopping filters (type, brand, color, size, price) from natural language."""
         start = time.perf_counter()
         clarifications = state.get("clarifications") or {}
+        user_query = _extract_user_query(state)
+
         prompt = PARSE_PROMPT_TEMPLATE.format(
             clarifications_json=json.dumps(clarifications),
-            user_query=state.get("user_query", ""),
+            user_query=user_query,
         )
         parsed = await self.llm.generate_structured(prompt, ProductSearchQuery)
 
@@ -108,6 +122,7 @@ class SearchNodes:
             },
         )
         return {
+            "user_query": user_query,
             "parsed_query": parsed.model_dump(),
             "clarifying_question": clar_q,
             "workflow_status": "parsed",
@@ -148,7 +163,7 @@ class SearchNodes:
         start = time.perf_counter()
         matches = state.get("matches", [])
         prompt = COMPOSE_PROMPT_TEMPLATE.format(
-            user_query=state.get("user_query", ""),
+            user_query=_extract_user_query(state),
             parsed_query_json=json.dumps(state.get("parsed_query", {})),
             exact_count=state.get("exact_count", 0),
             partial_count=state.get("partial_count", 0),
@@ -165,6 +180,7 @@ class SearchNodes:
             metadata={"verdict": verdict, "returned_matches": len(matches)},
         )
         return {
+            "messages": [AIMessage(content=answer.summary_reply)],
             "availability_verdict": verdict,
             "final_reply": answer.summary_reply,
             "follow_up_suggestions": answer.follow_up_suggestions,

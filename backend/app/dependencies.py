@@ -11,13 +11,12 @@ from passlib.context import CryptContext
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agents.search_agent.search_graph import build_search_graph
-from app.agents.search_agent.search_nodes import SearchNodes
 from app.agents.support_graph import build_support_graph
 from app.agents.support_nodes import SupportNodes
 from app.config import get_settings
 from app.database import get_db
 from app.llm.base import LLMService
+from app.llm.chat_model import create_chat_model
 from app.models.user import Organization, User
 from app.services.audit import AuditService
 from app.services.embeddings import EmbeddingService, get_embedding_service
@@ -228,8 +227,61 @@ def get_search_graph(
     db: AsyncSession = Depends(get_db),
     llm: LLMService = Depends(get_llm_service),
 ):
+    from app.agents.search_agent.search_graph import build_search_graph
+    from app.agents.search_agent.search_nodes import SearchNodes
+
     nodes = SearchNodes(db=db, llm=llm)
     return build_search_graph(
         nodes=nodes,
+        checkpointer=global_memory_checkpointer,
+    )
+
+
+def get_order_graph(
+    db: AsyncSession = Depends(get_db),
+    llm: LLMService = Depends(get_llm_service),
+):
+    from app.agents.order_agent.graph import build_order_graph
+    from app.agents.order_agent.nodes import OrderNodes
+
+    nodes = OrderNodes(db=db, llm=llm)
+    return build_order_graph(
+        nodes=nodes,
+        checkpointer=global_memory_checkpointer,
+    )
+
+
+def get_returns_graph(
+    db: AsyncSession = Depends(get_db),
+    llm: LLMService = Depends(get_llm_service),
+    embedder: EmbeddingService = Depends(get_embedder),
+):
+    from app.agents.returns_agent.graph import build_returns_graph
+    from app.agents.returns_agent.nodes import ReturnsNodes
+
+    nodes = ReturnsNodes(db=db, llm=llm, embedder=embedder)
+    return build_returns_graph(
+        nodes=nodes,
+        checkpointer=global_memory_checkpointer,
+    )
+
+
+def get_chat_model():
+    return create_chat_model()
+
+
+def get_supervisor_graph(
+    db: AsyncSession = Depends(get_db),
+    llm: LLMService = Depends(get_llm_service),
+    embedder: EmbeddingService = Depends(get_embedder),
+    chat_model=Depends(get_chat_model),
+):
+    from app.agents.supervisor.graph import build_supervisor_graph
+
+    return build_supervisor_graph(
+        chat_model=chat_model,
+        db=db,
+        llm=llm,
+        embedder=embedder,
         checkpointer=global_memory_checkpointer,
     )
