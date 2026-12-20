@@ -153,7 +153,7 @@ async def get_current_user(
     res = await db.execute(default_org_q)
     org = res.scalar_one_or_none()
     if not org:
-        org = Organization(name="Nexora Technologies Demo Org")
+        org = Organization(name="ShopSphere Technologies Demo Org")
         db.add(org)
         await db.flush()
 
@@ -163,7 +163,7 @@ async def get_current_user(
     if not user:
         user = User(
             organization_id=org.id,
-            email="approver@nexora.example.com",
+            email="approver@shopsphere.example.com",
             full_name="Sarah Jenkins (Approver & Architect)",
             role="approver",
         )

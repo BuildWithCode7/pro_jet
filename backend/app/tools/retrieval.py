@@ -3,6 +3,7 @@ import uuid
 from typing import Any
 from sqlalchemy import text, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from app.services.tracing import step
 from app.config import get_settings
 from app.models.source import Source, SourceChunk
 
@@ -17,6 +18,7 @@ def _keyword_score(query_text: str, content: str) -> int:
     return sum(1 for t in terms if t in content_lower)
 
 
+@step("search-knowledge-base", "retriever")
 async def search_knowledge_base(
     db: AsyncSession,
     organization_id: str | uuid.UUID,

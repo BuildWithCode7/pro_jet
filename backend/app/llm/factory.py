@@ -56,11 +56,7 @@ def create_llm_provider(
         )
 
     if selected == "gemini":
-        resolved_model = model or (
-            settings.GEMINI_MODEL
-            if settings.LLM_MODEL == "llama3.2"
-            else settings.LLM_MODEL
-        )
+        resolved_model = settings.resolve_gemini_model(model)
         return GeminiFreeLLMProvider(
             model=resolved_model,
             api_key=api_key or settings.GEMINI_API_KEY,

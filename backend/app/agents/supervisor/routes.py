@@ -6,7 +6,9 @@ from langchain_core.messages import HumanMessage
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.tools.arxiv import ResearchRequest, ResearchError, research_turn
 from app.database import get_db
+from app.services.tracing import run_graph
 from app.dependencies import get_audit_service, get_current_user, get_supervisor_graph
 from app.llm.base import LLMConfigurationError, LLMProviderError, LLMQuotaExceededError
 from app.models.user import User
@@ -29,6 +31,7 @@ class SupervisorResponse(BaseModel):
     orders: list[dict[str, Any]] = Field(default_factory=list)
     return_record: dict[str, Any] | None = None
     policy_summary: dict[str, Any] = Field(default_factory=dict)
+    papers: list[dict[str, Any]] = Field(default_factory=list)
     citations: list[dict[str, Any]] = Field(default_factory=list)
 
 
@@ -42,14 +45,17 @@ async def run_supervisor_agent(
 ):
     """Multi-Agent Supervisor entry point routing to Search, Order, Returns, or Support Agent."""
     thread_id = body.thread_id or f"sup_{uuid.uuid4().hex[:12]}"
-    config = {"configurable": {"thread_id": thread_id}}
+    config = {"configurable": {"thread_id": f"supervisor:{user.organization_id}:{user.id}:{thread_id}"}}
 
     try:
-        result = await supervisor_graph.ainvoke(
+        result = await run_graph("shopsphere-supervisor", user, thread_id, supervisor_graph,
             {
                 "organization_id": str(user.organization_id),
                 "user_id": str(user.id),
                 "thread_id": thread_id,
+                "current_task": body.query, "task_complete": False, "final_reply": "",
+                "papers": [], "matched_products": [], "citations": [], "order_data": None,
+                "orders_list": [], "return_record": None, "policy_summary": {}, "active_agent": "",
                 "messages": [HumanMessage(content=body.query)],
             },
             config=config,
@@ -80,5 +86,16 @@ async def run_supervisor_agent(
         orders=result.get("orders_list", []),
         return_record=result.get("return_record"),
         policy_summary=result.get("policy_summary", {}),
+        papers=result.get("papers", []),
         citations=result.get("citations", []),
     )
+
+
+@router.post("/research")
+async def research(body: ResearchRequest, user: User = Depends(get_current_user)):
+    try:
+        return await research_turn(user, body.query, body.sort, body.limit)
+    except ValueError as exc:
+        raise HTTPException(422, "Enter a public topic or arXiv ID.") from exc
+    except ResearchError as exc:
+        raise HTTPException(503, str(exc), headers={"Retry-After": "3"}) from exc

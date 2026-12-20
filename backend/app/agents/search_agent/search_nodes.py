@@ -5,6 +5,7 @@ from typing import Any
 from langchain_core.messages import AIMessage, HumanMessage
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.tracing import step
 from app.agents.search_agent.product_search import search_store_inventory
 from app.agents.search_agent.search_schemas import ProductSearchQuery, SearchAgentAnswer
 from app.llm.base import LLMService
@@ -95,6 +96,7 @@ class SearchNodes:
         self.db = db
         self.llm = llm
 
+    @step("parse-query", "span")
     async def parse_query_node(self, state: dict[str, Any]) -> dict[str, Any]:
         """Extract structured shopping filters (type, brand, color, size, price) from natural language."""
         start = time.perf_counter()
@@ -128,6 +130,7 @@ class SearchNodes:
             "workflow_status": "parsed",
         }
 
+    @step("execute-search", "tool")
     async def execute_search_node(self, state: dict[str, Any]) -> dict[str, Any]:
         """Run deterministic live database search and stock/variant matching."""
         start = time.perf_counter()
@@ -158,6 +161,7 @@ class SearchNodes:
             "workflow_status": "searched",
         }
 
+    @step("compose-answer", "span")
     async def compose_answer_node(self, state: dict[str, Any]) -> dict[str, Any]:
         """Compose a factual availability response grounded in live DB stock & variants."""
         start = time.perf_counter()

@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useState, useEffect } from "react";
 import Link from "next/link";
 import {
   CheckCircle2,
@@ -14,19 +14,19 @@ import {
   ArrowRight,
   ShoppingBag,
 } from "lucide-react";
-import { api, Order } from "@/lib/api";
+import { api, Order, Quote } from "@/lib/api";
 import { useStore } from "@/components/StoreContext";
 
 export default function CheckoutPage() {
-  const { cart, subtotal, totalSavings, clearCart, updateQty, removeItem } = useStore();
+  const { cart, totalSavings, clearCart, updateQty, removeItem } = useStore();
 
-  const [fullName, setFullName] = useState("Sarah Jenkins");
-  const [email, setEmail] = useState("approver@nexora.example.com");
-  const [phone, setPhone] = useState("+1-555-0192");
-  const [line1, setLine1] = useState("742 Evergreen Terrace, Apt 4B");
-  const [city, setCity] = useState("Austin");
-  const [stateCode, setStateCode] = useState("TX");
-  const [postalCode, setPostalCode] = useState("78701");
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [line1, setLine1] = useState("");
+  const [city, setCity] = useState("");
+  const [stateCode, setStateCode] = useState("");
+  const [postalCode, setPostalCode] = useState("");
 
   const [paymentMethod, setPaymentMethod] = useState<"card" | "upi" | "netbanking" | "cod">("card");
   const [couponInput, setCouponInput] = useState("");
@@ -37,42 +37,46 @@ export default function CheckoutPage() {
   const [error, setError] = useState<string | null>(null);
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
 
-  const computePromoDiscount = (code: string | null) => {
-    if (!code) return 0;
-    if (code === "WELCOME10") return Number((subtotal * 0.1).toFixed(2));
-    if (code === "SAVE50") return subtotal >= 300 ? 50 : 0;
-    return 0;
-  };
+  const [result, setResult] = useState<{key: string; quote: Quote} | null>(null);
+  const key = JSON.stringify({
+    items: cart.map(({product_id, quantity, selected_variant}) => ({product_id, quantity, selected_variant})),
+    coupon_code: appliedCoupon,
+  });
+  const quote = result?.key === key ? result.quote : null;
+  useEffect(() => {
+    let active = true;
+    setResult(null);
+    if (!cart.length) return;
+    api.quote(key).then(value => {
+      if (active) setResult({key, quote: value});
+    }).catch(err => {
+      if (!active) return;
+      setCouponError(err.message);
+      if (appliedCoupon) setAppliedCoupon(null);
+    });
+    return () => { active = false; };
+  }, [key, cart.length, appliedCoupon]);
 
-  const promoDiscount = computePromoDiscount(appliedCoupon);
-  const discountedSubtotal = Math.max(0, subtotal - promoDiscount);
-  const shippingFee =
-    appliedCoupon === "FREESHIP" || discountedSubtotal >= 50 || subtotal === 0 ? 0 : 6.99;
-  const tax = Number((discountedSubtotal * 0.08).toFixed(2));
-  const grandTotal = Number((discountedSubtotal + shippingFee + tax).toFixed(2));
+  const subtotal = quote?.subtotal ?? 0;
+  const promoDiscount = quote?.discount_amount ?? 0;
+  const shippingFee = quote?.shipping_fee ?? 0;
+  const tax = quote?.tax_amount ?? 0;
+  const grandTotal = quote?.total_amount ?? 0;
 
   function handleApplyCoupon() {
     setCouponError(null);
-    const code = couponInput.trim().toUpperCase();
-    if (!code) return;
-    if (!["WELCOME10", "SAVE50", "FREESHIP"].includes(code)) {
-      setCouponError("Invalid coupon. Try WELCOME10, SAVE50 ($300+ min), or FREESHIP.");
-      return;
-    }
-    if (code === "SAVE50" && subtotal < 300) {
-      setCouponError("SAVE50 requires an order subtotal of at least $300.00.");
-      return;
-    }
-    setAppliedCoupon(code);
+    setAppliedCoupon(couponInput.trim().toUpperCase() || null);
   }
 
   async function handlePlaceOrder(e: FormEvent) {
     e.preventDefault();
+    if (!quote || submitting) return;
     if (cart.length === 0) return;
     setError(null);
     setSubmitting(true);
     try {
       const order = await api.createOrder({
+        expected_total: grandTotal,
         customer_name: fullName,
         customer_email: email,
         customer_phone: phone,
@@ -93,6 +97,11 @@ export default function CheckoutPage() {
           selected_variant: i.selected_variant,
         })),
       });
+      if (order.checkout_url) {
+        clearCart();
+        window.location.assign(order.checkout_url);
+        return;
+      }
       setConfirmedOrder(order);
       clearCart();
     } catch (err: any) {
@@ -301,7 +310,7 @@ export default function CheckoutPage() {
                 { id: "upi", label: "Instant UPI Pay" },
                 { id: "netbanking", label: "Net Banking" },
                 { id: "cod", label: "Cash on Delivery" },
-              ].map((m) => (
+              ].filter(m => quote?.payment_methods.includes(m.id)).map((m) => (
                 <button
                   type="button"
                   key={m.id}
@@ -401,6 +410,7 @@ export default function CheckoutPage() {
                   <span>Coupon {appliedCoupon} applied!</span>
                 </p>
               )}
+              {quote?.demo && <p className="text-xs">Demo checkout. No payment will be collected.</p>}
               {couponError && <p className="text-[11px] text-red-600">{couponError}</p>}
             </div>
 
@@ -445,7 +455,7 @@ export default function CheckoutPage() {
 
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || !quote}
               className="w-full py-3.5 rounded-xl bg-amber-400 hover:bg-amber-500 disabled:opacity-50 text-slate-950 font-black text-sm shadow-md transition"
             >
               {submitting ? "Placing Order..." : `Place Order ($${grandTotal.toFixed(2)})`}

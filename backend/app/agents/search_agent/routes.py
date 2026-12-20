@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.search_agent.api_schemas import SearchAgentRequest, SearchAgentResponse
 from app.database import get_db
+from app.services.tracing import run_graph
 from app.dependencies import get_audit_service, get_current_user, get_search_graph
 from app.llm.base import LLMConfigurationError, LLMProviderError, LLMQuotaExceededError
 from app.models.user import User
@@ -28,7 +29,7 @@ async def run_product_search_agent(
     searches live store inventory, and reports exact stock & variant availability.
     """
     thread_id = body.thread_id or f"search_{uuid.uuid4().hex[:12]}"
-    config = {"configurable": {"thread_id": thread_id}}
+    config = {"configurable": {"thread_id": f"search_agent:{user.organization_id}:{user.id}:{thread_id}"}}
 
     try:
         snapshot = await search_graph.aget_state(config)
@@ -39,7 +40,7 @@ async def run_product_search_agent(
     try:
         if has_interrupt:
             resume_payload = body.clarifications if body.clarifications else {"product_details": body.query}
-            result = await search_graph.ainvoke(Command(resume=resume_payload), config=config)
+            result = await run_graph("shopsphere-search", user, thread_id, search_graph, Command(resume=resume_payload), config=config)
         else:
             initial_state = {
                 "messages": [HumanMessage(content=body.query)],
@@ -50,7 +51,7 @@ async def run_product_search_agent(
                 "clarifications": body.clarifications or {},
                 "workflow_status": "running",
             }
-            result = await search_graph.ainvoke(initial_state, config=config)
+            result = await run_graph("shopsphere-search", user, thread_id, search_graph, initial_state, config=config)
     except LLMQuotaExceededError as exc:
         raise HTTPException(status_code=429, detail=str(exc)) from exc
     except (LLMConfigurationError, LLMProviderError) as exc:

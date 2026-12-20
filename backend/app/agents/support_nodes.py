@@ -2,6 +2,7 @@ import time
 from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.tracing import step
 from app.agents.order_agent.nodes import OrderNodes
 from app.agents.returns_agent.nodes import ReturnsNodes
 from app.agents.search_agent.search_nodes import SearchNodes
@@ -20,6 +21,7 @@ class SupportNodes:
         self.llm = llm
         self.embedder = embedder
 
+    @step("triage", "span")
     async def triage_node(self, state: dict[str, Any]) -> dict[str, Any]:
         """Classify support ticket, detect sentiment, missing context, and escalation triggers."""
         start = time.perf_counter()
@@ -72,6 +74,7 @@ CUSTOMER MESSAGE:
             "workflow_status": "triaged",
         }
 
+    @step("search-catalog", "tool")
     async def search_catalog_node(self, state: dict[str, Any]) -> dict[str, Any]:
         """Delegate product discovery & availability checks to the dedicated Search Agent."""
         search_nodes = SearchNodes(db=self.db, llm=self.llm)
@@ -104,6 +107,7 @@ CUSTOMER MESSAGE:
             "workflow_status": "resolved",
         }
 
+    @step("order-support", "tool")
     async def order_support_node(self, state: dict[str, Any]) -> dict[str, Any]:
         """Delegate order tracking, listing & cancellation requests to Order Agent."""
         order_nodes = OrderNodes(db=self.db, llm=self.llm)
@@ -143,6 +147,7 @@ CUSTOMER MESSAGE:
             "workflow_status": "resolved",
         }
 
+    @step("returns-support", "tool")
     async def returns_support_node(self, state: dict[str, Any]) -> dict[str, Any]:
         """Delegate return eligibility, policy, and return request queries to Returns Agent."""
         returns_nodes = ReturnsNodes(db=self.db, llm=self.llm, embedder=self.embedder)
@@ -183,6 +188,7 @@ CUSTOMER MESSAGE:
             "workflow_status": "resolved",
         }
 
+    @step("retrieve-kb", "span")
     async def retrieve_kb_node(self, state: dict[str, Any]) -> dict[str, Any]:
         """Retrieve approved support KB chunks using local Sentence Transformers embeddings."""
         start = time.perf_counter()
@@ -216,6 +222,7 @@ CUSTOMER MESSAGE:
             "workflow_status": "kb_retrieved",
         }
 
+    @step("draft-reply", "span")
     async def draft_reply_node(self, state: dict[str, Any]) -> dict[str, Any]:
         """Draft customer support reply grounded strictly in verified KB chunk IDs."""
         start = time.perf_counter()
@@ -269,6 +276,7 @@ Rules:
             "workflow_status": "drafted",
         }
 
+    @step("review-reply", "guardrail")
     async def review_reply_node(self, state: dict[str, Any]) -> dict[str, Any]:
         """
         Dual-layer governance review:

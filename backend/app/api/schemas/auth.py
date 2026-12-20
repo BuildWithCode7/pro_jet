@@ -3,7 +3,7 @@ from pydantic import BaseModel, EmailStr, ConfigDict
 
 class LoginRequest(BaseModel):
     email: EmailStr
-    password: str = "password"
+    password: str
 
 class RegisterRequest(BaseModel):
     organization_name: str

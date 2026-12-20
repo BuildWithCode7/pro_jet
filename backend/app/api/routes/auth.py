@@ -16,6 +16,9 @@ router = APIRouter()
 
 @router.post("/register", response_model=TokenResponse)
 async def register(body: RegisterRequest, db: AsyncSession = Depends(get_db)):
+    from app.config import get_settings
+    if not get_settings().demo:
+        raise HTTPException(403, "Contact your administrator for account provisioning")
     # Check if user already exists
     q = select(User).where(User.email == body.email)
     res = await db.execute(q)
@@ -48,7 +51,7 @@ async def login(body: LoginRequest, db: AsyncSession = Depends(get_db)):
     q = select(User).where(User.email == body.email)
     res = await db.execute(q)
     user = res.scalar_one_or_none()
-    if not user or not verify_password(body.password, user.hashed_password):
+    if not user or not user.is_active or not verify_password(body.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password"

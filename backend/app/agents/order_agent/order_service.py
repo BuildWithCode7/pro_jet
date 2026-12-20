@@ -1,16 +1,16 @@
 import uuid
-from datetime import datetime, timezone
 from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.models.ecommerce import Order, Product
+from app.models.ecommerce import Order
+from app.services.inventory import cancel_purchase
 from app.services.ecommerce_seed import ensure_store_seeded
 
 
-NON_CANCELLABLE_STATUSES = ("delivered", "cancelled", "refunded", "return_requested")
+NON_CANCELLABLE_STATUSES = ("awaiting_payment", "delivered", "cancelled", "refunded", "return_requested")
 
 
 def serialize_order(order: Order) -> dict[str, Any]:
@@ -118,29 +118,7 @@ async def cancel_order_record(
             f"Cannot cancel {order.order_number} because its status is '{order.status}'. Use the Returns & Refund Policy Agent after delivery.",
         )
 
-    now = datetime.now(timezone.utc)
-    order.status = "cancelled"
-    if order.payment_status == "paid":
-        order.payment_status = "refunded"
-
-    # Restore ordered inventory stock
-    for item in order.items or []:
-        if item.product_id:
-            prod = (await db.execute(select(Product).where(Product.id == item.product_id))).scalar_one_or_none()
-            if prod:
-                prod.stock_qty += item.quantity
-
-    events = list(order.tracking_events or [])
-    events.append({
-        "status": "cancelled",
-        "title": "Order Cancelled by Customer",
-        "location": "ShopSphere AI Order Desk",
-        "detail": f"Reason: {reason}. {'Refund initiated to original payment method.' if order.payment_status == 'refunded' else 'No charge collected.'}",
-        "timestamp": now.isoformat(),
-    })
-    order.tracking_events = events
-    await db.commit()
-
+    await cancel_purchase(db, order, reason)
     refreshed = await find_order(db, organization_id, order.order_number)
     return (
         serialize_order(refreshed or order),

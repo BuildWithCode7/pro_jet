@@ -20,14 +20,14 @@ async def test_db() -> AsyncGenerator[AsyncSession, None]:
         await conn.run_sync(Base.metadata.create_all)
 
     async with async_session() as session:
-        org = Organization(id=uuid.uuid4(), name="Test Nexora Organization")
+        org = Organization(id=uuid.uuid4(), name="Test ShopSphere Organization")
         session.add(org)
         await session.flush()
 
         user = User(
             id=uuid.uuid4(),
             organization_id=org.id,
-            email="test.approver@nexora.example.com",
+            email="test.approver@shopsphere.example.com",
             full_name="Sarah Jenkins (Approver)",
             role="approver"
         )

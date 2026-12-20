@@ -3,6 +3,7 @@ import logging
 from functools import lru_cache
 from typing import Sequence
 
+from app.services.tracing import step
 from app.config import get_settings
 
 logger = logging.getLogger("docops.embeddings")
@@ -61,6 +62,7 @@ class EmbeddingService:
         vectors = model.encode(list(texts), normalize_embeddings=True)
         return [vec.tolist() for vec in vectors]
 
+    @step("embed-text", "embedding")
     async def embed_text(self, text: str) -> list[float]:
         """Generate a normalized embedding vector for a single text string."""
         if not text or not text.strip():
@@ -68,6 +70,7 @@ class EmbeddingService:
         vectors = await asyncio.to_thread(self._encode_sync, [text])
         return vectors[0]
 
+    @step("embed-batch", "embedding")
     async def embed_batch(self, texts: Sequence[str]) -> list[list[float]]:
         """Generate normalized embedding vectors for a batch of texts."""
         if not texts:

@@ -18,6 +18,7 @@ from app.api.schemas.support import (
     TicketReplyRequest,
 )
 from app.database import get_db
+from app.services.tracing import run_graph
 from app.dependencies import (
     get_audit_service,
     get_current_user,
@@ -46,7 +47,7 @@ async def _run_support_turn(
         config = {"configurable": {"thread_id": ticket.thread_id}}
         resume_payload = clarifications if clarifications else {"customer_details": customer_message}
         try:
-            result = await support_graph.ainvoke(Command(resume=resume_payload), config=config)
+            result = await run_graph("shopsphere-support", user, ticket.id, support_graph, Command(resume=resume_payload), config=config)
         except LLMQuotaExceededError as exc:
             raise HTTPException(status_code=429, detail=str(exc)) from exc
         except (LLMConfigurationError, LLMProviderError) as exc:
@@ -73,7 +74,7 @@ async def _run_support_turn(
     }
 
     try:
-        result = await support_graph.ainvoke(initial_state, config=config)
+        result = await run_graph("shopsphere-support", user, ticket.id, support_graph, initial_state, config=config)
     except LLMQuotaExceededError as exc:
         raise HTTPException(status_code=429, detail=str(exc)) from exc
     except (LLMConfigurationError, LLMProviderError) as exc:
@@ -149,6 +150,15 @@ async def support_chat_turn(
     audit: AuditService = Depends(get_audit_service),
 ):
     """Customer-facing live chat widget endpoint (creates or continues a governed ticket)."""
+    from app.tools.arxiv import parse_command, research_turn, ResearchError
+    command = parse_command(body.message)
+    if command:
+        try:
+            result = await research_turn(user, *command, session=body.ticket_id)
+        except (ValueError, ResearchError) as exc:
+            result = {"reply": str(exc), "papers": []}
+        return ChatResponse(ticket_id=body.ticket_id, status="research", category="research", **result)
+
     ticket: SupportTicket | None = None
     if body.ticket_id:
         res = await db.execute(
@@ -371,7 +381,7 @@ async def agent_decision(
             config = {"configurable": {"thread_id": ticket.thread_id}}
             snap = await support_graph.aget_state(config)
             if snap and snap.next:
-                await support_graph.ainvoke(
+                await run_graph("shopsphere-support", user, ticket.id, support_graph,
                     Command(resume={
                         "approved": body.approved,
                         "reply_hash": body.reply_hash,

@@ -13,7 +13,8 @@ class ChatRequest(BaseModel):
 
 
 class ChatResponse(BaseModel):
-    ticket_id: uuid.UUID
+    papers: list[dict[str, Any]] = Field(default_factory=list)
+    ticket_id: uuid.UUID | None
     thread_id: str | None = None
     status: str
     reply: str

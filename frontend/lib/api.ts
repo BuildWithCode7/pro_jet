@@ -159,7 +159,18 @@ export interface ReturnAgentResponse {
   follow_up_suggestions: string[];
 }
 
+export interface Quote {
+  subtotal: number;
+  discount_amount: number;
+  shipping_fee: number;
+  tax_amount: number;
+  total_amount: number;
+  payment_methods: string[];
+  demo: boolean;
+}
+
 export interface Order {
+  checkout_url?: string | null;
   id: string;
   order_number: string;
   customer_name: string;
@@ -250,7 +261,9 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  quote: (body: string) => fetchJson<Quote>("/store/quote", { method: "POST", body }),
   createOrder: (payload: {
+    expected_total?: number;
     customer_name: string;
     customer_email: string;
     customer_phone: string;

@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.order_agent.schemas import OrderAgentRequest, OrderAgentResponse
 from app.database import get_db
+from app.services.tracing import run_graph
 from app.dependencies import get_audit_service, get_current_user, get_order_graph
 from app.llm.base import LLMConfigurationError, LLMProviderError, LLMQuotaExceededError
 from app.models.user import User
@@ -27,7 +28,7 @@ async def run_order_agent(
     Tracks live shipments (ORD-...), lists recent orders, and cancels eligible orders with HITL confirmation.
     """
     thread_id = body.thread_id or f"order_{uuid.uuid4().hex[:12]}"
-    config = {"configurable": {"thread_id": thread_id}}
+    config = {"configurable": {"thread_id": f"order_agent:{user.organization_id}:{user.id}:{thread_id}"}}
 
     try:
         snapshot = await order_graph.aget_state(config)
@@ -46,7 +47,7 @@ async def run_order_agent(
                 resume_payload["confirmed"] = False
             elif not resume_payload:
                 resume_payload = {"order_number": body.query}
-            result = await order_graph.ainvoke(Command(resume=resume_payload), config=config)
+            result = await run_graph("shopsphere-order", user, thread_id, order_graph, Command(resume=resume_payload), config=config)
         else:
             clarifs = dict(body.clarifications)
             if body.confirm is not None:
@@ -60,7 +61,7 @@ async def run_order_agent(
                 "clarifications": clarifs,
                 "workflow_status": "running",
             }
-            result = await order_graph.ainvoke(initial_state, config=config)
+            result = await run_graph("shopsphere-order", user, thread_id, order_graph, initial_state, config=config)
     except LLMQuotaExceededError as exc:
         raise HTTPException(status_code=429, detail=str(exc)) from exc
     except (LLMConfigurationError, LLMProviderError) as exc:

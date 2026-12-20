@@ -39,6 +39,8 @@ def test_app_starts_and_healthcheck_without_paid_keys(monkeypatch):
     assert settings.STORAGE_BACKEND == "local"
     assert settings.LANGFUSE_ENABLED is False
 
+    from sqlalchemy.ext.asyncio import create_async_engine
+    monkeypatch.setattr("app.main.engine", create_async_engine("sqlite+aiosqlite:///:memory:"))
     with TestClient(app) as client:
         resp = client.get("/health")
         assert resp.status_code == 200
@@ -136,7 +138,7 @@ async def test_gemini_missing_key_and_quota_handling(monkeypatch):
     # Simulate quota exhaustion on Gemini provider
     class QuotaExhaustedFakeAdapter:
         provider_name = "gemini"
-        model = "gemini-2.5-flash"
+        model = "gemini-3.5-flash-lite"
 
         async def generate_structured(self, prompt, schema):
             raise LLMQuotaExceededError("429 RESOURCE_EXHAUSTED: Gemini quota reached")
@@ -189,7 +191,7 @@ def test_source_chunk_vector_dimension_matches_sentence_transformers():
 async def test_local_sentence_transformer_embeddings_and_dimension_guard(test_db):
     """Verify local SentenceTransformer produces 384-dim vectors and retrieval checks dimensions."""
     embedder = EmbeddingService(model_name="all-MiniLM-L6-v2", expected_dim=384)
-    vec = await embedder.embed_text("Nexora guarantees 99.9% monthly uptime.")
+    vec = await embedder.embed_text("ShopSphere guarantees 99.9% monthly uptime.")
     assert len(vec) == 384
     assert isinstance(vec[0], float)
 
@@ -310,3 +312,9 @@ async def test_supabase_auth_verifies_jwt_against_db_user(test_db, monkeypatch):
     monkeypatch.setenv("AUTH_PROVIDER", "local")
     get_settings.cache_clear()
     monkeypatch.setattr(deps_mod, "settings", get_settings())
+
+def test_gemini_model_selection():
+    from app.config import Settings
+    settings = Settings(_env_file=None, LLM_MODEL="gemini-2.5-flash", GEMINI_MODEL="gemini-3.5-flash-lite")
+    assert settings.resolve_gemini_model() == "gemini-3.5-flash-lite"
+    assert settings.resolve_gemini_model("gemini-custom") == "gemini-custom"

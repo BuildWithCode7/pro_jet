@@ -808,6 +808,9 @@ SEED_PRODUCTS.extend(EXTRA_SEED_PRODUCTS)
 
 async def ensure_store_seeded(db: AsyncSession, organization_id: uuid.UUID) -> None:
     """Idempotently populate and reconcile the full multi-category catalog and sample orders."""
+    from app.config import get_settings
+    if not get_settings().demo:
+        return
     seeded_slugs = {p["slug"] for p in SEED_PRODUCTS}
     existing_prods = list(
         (await db.execute(select(Product).where(Product.organization_id == organization_id))).scalars().all()

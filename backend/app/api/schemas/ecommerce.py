@@ -78,14 +78,20 @@ class OrderItemCreate(BaseModel):
     selected_variant: str = "Standard"
 
 
+class QuoteRequest(BaseModel):
+    items: list[OrderItemCreate] = Field(min_length=1, max_length=100)
+    coupon_code: str | None = None
+
+
 class CheckoutRequest(BaseModel):
+    expected_total: float | None = Field(default=None, ge=0)
     customer_name: str = Field(min_length=2, max_length=120)
     customer_email: str = Field(min_length=3, max_length=180)
     customer_phone: str = Field(default="+1-555-0199", max_length=30)
     shipping_address: ShippingAddress
     payment_method: str = Field(default="card")  # card, upi, netbanking, cod
     coupon_code: str | None = None
-    items: list[OrderItemCreate] = Field(min_length=1)
+    items: list[OrderItemCreate] = Field(min_length=1, max_length=100)
 
 
 class OrderItemOut(BaseModel):
@@ -127,6 +133,7 @@ class OrderOut(BaseModel):
     customer_phone: str
     shipping_address: dict[str, Any]
     payment_method: str
+    checkout_url: str | None = None
     payment_status: str
     status: str
     coupon_code: str | None = None

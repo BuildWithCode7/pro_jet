@@ -179,7 +179,7 @@ export default function OrdersPage() {
       ) : (
         <div className="space-y-6">
           {orders.map((order) => {
-            const isTerminated = order.status === "cancelled" || order.status === "return_requested";
+            const isTerminated = order.status === "awaiting_payment" || order.status === "cancelled" || order.status === "return_requested";
             const activeIdx = getStepIndex(order.status);
 
             return (

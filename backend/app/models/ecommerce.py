@@ -103,7 +103,7 @@ class Order(Base):
     customer_phone: Mapped[str] = mapped_column(String, default="+1-555-0192", nullable=False)
     shipping_address: Mapped[dict[str, Any]] = mapped_column(JSON_TYPE, default=dict, nullable=False)
     payment_method: Mapped[str] = mapped_column(String, default="card", nullable=False)
-    payment_status: Mapped[str] = mapped_column(String, default="paid", nullable=False)
+    payment_status: Mapped[str] = mapped_column(String, default="pending_payment", nullable=False)
     status: Mapped[str] = mapped_column(
         String, default="placed", nullable=False, index=True
     )  # placed, confirmed, packed, shipped, out_for_delivery, delivered, cancelled, return_requested, refunded
@@ -186,3 +186,10 @@ class ReturnRequest(Base):
     )
 
     order: Mapped["Order"] = relationship("Order", back_populates="returns")
+
+
+class PaymentSession(Base):
+    __tablename__ = "payment_sessions"
+    order_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("orders.id"), primary_key=True)
+    session_id: Mapped[str] = mapped_column(String, unique=True)
+    intent: Mapped[str | None] = mapped_column(String, unique=True)

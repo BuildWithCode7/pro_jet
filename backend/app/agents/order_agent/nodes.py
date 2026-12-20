@@ -5,6 +5,7 @@ from typing import Any
 from langchain_core.messages import AIMessage, HumanMessage
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.tracing import step
 from app.agents.order_agent.order_service import (
     cancel_order_record,
     find_order,
@@ -62,6 +63,7 @@ class OrderNodes:
         self.db = db
         self.llm = llm
 
+    @step("parse-query", "span")
     async def parse_query_node(self, state: dict[str, Any]) -> dict[str, Any]:
         start = time.perf_counter()
         clarifications = state.get("clarifications") or {}
@@ -90,6 +92,7 @@ class OrderNodes:
             "workflow_status": "parsed",
         }
 
+    @step("execute-order", "tool")
     async def execute_order_node(self, state: dict[str, Any]) -> dict[str, Any]:
         start = time.perf_counter()
         query = OrderQuery(**(state.get("parsed_query") or {}))
@@ -137,6 +140,7 @@ class OrderNodes:
             "workflow_status": "executed",
         }
 
+    @step("compose-answer", "span")
     async def compose_answer_node(self, state: dict[str, Any]) -> dict[str, Any]:
         start = time.perf_counter()
         prompt = COMPOSE_ORDER_PROMPT.format(

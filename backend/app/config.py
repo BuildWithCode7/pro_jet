@@ -5,6 +5,24 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     APP_ENV: str = "development"
+    STRIPE_SECRET_KEY: str = ""
+    STRIPE_WEBHOOK_SECRET: str = ""
+    STOREFRONT_URL: str = "http://localhost:3000"
+
+    @property
+    def demo(self):
+        return self.APP_ENV.lower() in {"development", "test", "local"}
+
+    def validate_deployment(self):
+        if self.demo:
+            return
+        if self.ALLOW_DEV_AUTO_AUTH or len(self.JWT_SECRET) < 32 or self.JWT_SECRET == type(self).model_fields["JWT_SECRET"].default:
+            raise RuntimeError("Disable development auth and configure a unique JWT secret")
+        if not self.DATABASE_URL.startswith("postgresql+psycopg://") or not self.STOREFRONT_URL.startswith("https://"):
+            raise RuntimeError("Configure PostgreSQL (psycopg) and an HTTPS storefront")
+        if not self.STRIPE_SECRET_KEY or not self.STRIPE_WEBHOOK_SECRET:
+            raise RuntimeError("Configure Stripe API and webhook secrets")
+
     APP_PORT: int = 8000
 
     # Database: Local PostgreSQL+pgvector or Supabase Free PostgreSQL URL
@@ -32,7 +50,14 @@ class Settings(BaseSettings):
 
     # Free hosted Gemini tier (optional)
     GEMINI_API_KEY: Optional[str] = None
-    GEMINI_MODEL: str = "gemini-2.5-flash"
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
+
+    def resolve_gemini_model(self, model: str | None = None) -> str:
+        selected = model or self.LLM_MODEL
+        # Older terminal launch commands pin a model unavailable to new accounts.
+        if selected in {"llama3.2", "gemini-2.5-flash"}:
+            return self.GEMINI_MODEL
+        return selected
 
     # Paid OpenAI provider (optional, unused by default)
     OPENAI_API_KEY: Optional[str] = None
@@ -72,6 +97,9 @@ class Settings(BaseSettings):
     LANGFUSE_ENABLED: bool = False
     LANGFUSE_PUBLIC_KEY: Optional[str] = None
     LANGFUSE_SECRET_KEY: Optional[str] = None
+    LANGFUSE_BASE_URL: Optional[str] = None
+    LANGFUSE_SAMPLE_RATE: float = 1.0
+    LANGFUSE_RELEASE: Optional[str] = None
     LANGFUSE_HOST: str = "http://localhost:3001"
 
     model_config = SettingsConfigDict(

@@ -21,19 +21,33 @@ from app.api.schemas.ecommerce import (
     StoreCategorySummary,
 )
 from app.database import get_db
-from app.dependencies import get_audit_service, get_current_user
-from app.models.ecommerce import Order, OrderItem, Product, ProductReview, ReturnRequest
+from app.dependencies import get_audit_service, get_current_user, require_role
+from app.models.ecommerce import Order, Product, ProductReview
 from app.models.user import User
 from app.services.audit import AuditService
 from app.services.ecommerce_seed import ensure_store_seeded
+from app.api.schemas.ecommerce import QuoteRequest
+from app.config import get_settings
+from app.services.checkout import prepare_cart
+from app.services.inventory import cancel_purchase
+from app.agents.order_agent.order_service import NON_CANCELLABLE_STATUSES, find_order
+from app.services.returns import evaluate_return_eligibility, request_return
+from app.services.payments import open_session, stripe_event
+
 
 router = APIRouter()
+router.add_api_route("/payments/stripe", stripe_event, methods=["POST"])
 
-COUPON_RATES = {
-    "WELCOME10": ("percent", 0.10),
-    "SAVE50": ("flat_over_300", 50.0),
-    "FREESHIP": ("free_ship", 0.0),
-}
+
+def payment_methods():
+    return ["card", "upi", "netbanking", "cod"] if get_settings().demo else ["card", "cod"]
+
+
+@router.post("/quote")
+async def quote(payload: QuoteRequest, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)):
+    await ensure_store_seeded(db, user.organization_id)
+    totals, _, _ = await prepare_cart(db, user.organization_id, payload)
+    return {**totals, "payment_methods": payment_methods(), "demo": get_settings().demo}
 
 
 @router.get("/meta", response_model=StoreCatalogMetaOut)
@@ -194,77 +208,17 @@ async def create_order(
 ):
     await ensure_store_seeded(db, current_user.organization_id)
 
-    product_ids = [item.product_id for item in payload.items]
-    res = await db.execute(
-        select(Product).where(
-            Product.id.in_(product_ids),
-            Product.organization_id == current_user.organization_id,
-        )
+    settings = get_settings()
+    if payload.payment_method not in payment_methods():
+        raise HTTPException(400, "Unsupported payment method")
+    totals, order_items, max_delivery_days = await prepare_cart(
+        db, current_user.organization_id, payload, reserve=True
     )
-    products_map = {p.id: p for p in res.scalars().all()}
-
-    subtotal = 0.0
-    max_delivery_days = 1
-    order_items: list[OrderItem] = []
-
-    for req_item in payload.items:
-        prod = products_map.get(req_item.product_id)
-        if not prod:
-            raise HTTPException(status_code=404, detail=f"Product {req_item.product_id} not found")
-        if prod.stock_qty < req_item.quantity:
-            raise HTTPException(
-                status_code=409,
-                detail=f"Insufficient stock for {prod.title} (available: {prod.stock_qty})",
-            )
-
-        prod.stock_qty -= req_item.quantity
-        line_total = round(prod.price * req_item.quantity, 2)
-        subtotal += line_total
-        max_delivery_days = max(max_delivery_days, prod.delivery_days)
-
-        order_items.append(
-            OrderItem(
-                product_id=prod.id,
-                product_title=prod.title,
-                product_slug=prod.slug,
-                sku=prod.sku,
-                image_url=prod.image_url,
-                unit_price=prod.price,
-                mrp=prod.mrp,
-                quantity=req_item.quantity,
-                selected_variant=req_item.selected_variant,
-                line_total=line_total,
-                return_window_days=prod.return_window_days,
-                warranty_months=prod.warranty_months,
-            )
-        )
-
-    coupon = (payload.coupon_code or "").strip().upper() or None
-    discount_amount = 0.0
-    force_free_ship = False
-    if coupon:
-        if coupon not in COUPON_RATES:
-            raise HTTPException(status_code=400, detail=f"Invalid promo code: {coupon}")
-        kind, val = COUPON_RATES[coupon]
-        if kind == "percent":
-            discount_amount = round(subtotal * val, 2)
-        elif kind == "flat_over_300":
-            if subtotal < 300:
-                raise HTTPException(status_code=400, detail="Coupon SAVE50 requires a subtotal of at least $300")
-            discount_amount = val
-        elif kind == "free_ship":
-            force_free_ship = True
-
-    discounted_sub = max(0.0, subtotal - discount_amount)
-    shipping_fee = 0.0 if (force_free_ship or discounted_sub >= 50.0) else 6.99
-    tax_amount = round(discounted_sub * 0.08, 2)
-    total_amount = round(discounted_sub + shipping_fee + tax_amount, 2)
-
     now = datetime.now(timezone.utc)
-    order_num = f"ORD-{now.strftime('%Y')}-{uuid.uuid4().hex[:5].upper()}"
+    order_num = f"ORD-{now.strftime('%Y')}-{uuid.uuid4().hex[:16].upper()}"
     trk_num = f"TRK-SS-{uuid.uuid4().hex[:7].upper()}"
     eta = (now + timedelta(days=max_delivery_days)).strftime("%a, %b %d")
-    payment_status = "pending_cod" if payload.payment_method == "cod" else "paid"
+    payment_status = "pending_cod" if payload.payment_method == "cod" else ("paid" if settings.demo else "pending_payment")
 
     order = Order(
         id=uuid.uuid4(),
@@ -277,13 +231,8 @@ async def create_order(
         shipping_address=payload.shipping_address.model_dump(),
         payment_method=payload.payment_method,
         payment_status=payment_status,
-        status="placed",
-        coupon_code=coupon,
-        subtotal=round(subtotal, 2),
-        discount_amount=discount_amount,
-        shipping_fee=shipping_fee,
-        tax_amount=tax_amount,
-        total_amount=total_amount,
+        status="awaiting_payment" if payment_status == "pending_payment" else "placed",
+        **totals,
         carrier="ShopSphere Express",
         tracking_number=trk_num,
         estimated_delivery=eta,
@@ -306,16 +255,21 @@ async def create_order(
     )
     order.items = order_items
     db.add(order)
-    await db.commit()
+    checkout_url = None
+    if payment_status == "pending_payment":
+        order.tracking_events = []
+        await db.flush()
+        checkout_url = await open_session(db, order)
+    await db.flush()
 
     await audit_service.record(
         db=db,
         organization_id=current_user.organization_id,
-        action="order_placed",
+        action="order_placed" if not checkout_url else "payment_started",
         actor_id=current_user.id,
         entity_type="order",
         entity_id=order.id,
-        details={"order_number": order.order_number, "total_amount": total_amount},
+        details={"order_number": order.order_number, "total_amount": order.total_amount},
     )
 
     loaded = (
@@ -325,6 +279,7 @@ async def create_order(
             .where(Order.id == order.id)
         )
     ).scalar_one()
+    loaded.checkout_url = checkout_url
     return loaded
 
 
@@ -360,19 +315,7 @@ async def get_order_detail(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    await ensure_store_seeded(db, current_user.organization_id)
-    stmt = (
-        select(Order)
-        .options(selectinload(Order.items), selectinload(Order.returns))
-        .where(Order.organization_id == current_user.organization_id)
-    )
-    try:
-        oid = uuid.UUID(order_ref)
-        stmt = stmt.where(Order.id == oid)
-    except ValueError:
-        stmt = stmt.where(func.upper(Order.order_number) == order_ref.strip().upper())
-
-    order = (await db.execute(stmt)).scalar_one_or_none()
+    order = await find_order(db, current_user.organization_id, order_ref)
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
     return order
@@ -386,36 +329,13 @@ async def cancel_order(
     current_user: User = Depends(get_current_user),
 ):
     order = await get_order_detail(order_ref, db, current_user)
-    if order.status in ("delivered", "cancelled", "refunded", "return_requested"):
+    if order.status in NON_CANCELLABLE_STATUSES:
         raise HTTPException(
             status_code=409,
             detail=f"Cannot cancel order in status '{order.status}'. Use Return Request after delivery.",
         )
 
-    now = datetime.now(timezone.utc)
-    order.status = "cancelled"
-    if order.payment_status == "paid":
-        order.payment_status = "refunded"
-
-    # Restore ordered inventory stock cleanly
-    for item in order.items:
-        if item.product_id:
-            prod = (await db.execute(select(Product).where(Product.id == item.product_id))).scalar_one_or_none()
-            if prod:
-                prod.stock_qty += item.quantity
-
-    events = list(order.tracking_events or [])
-    events.append(
-        {
-            "status": "cancelled",
-            "title": "Order Cancelled by Customer",
-            "location": "ShopSphere Online Portal",
-            "detail": f"Reason: {payload.reason}. {'Refund initiated to original payment method.' if order.payment_status == 'refunded' else 'No charge collected.'}",
-            "timestamp": now.isoformat(),
-        }
-    )
-    order.tracking_events = events
-    await db.commit()
+    await cancel_purchase(db, order, payload.reason)
     return await get_order_detail(order_ref, db, current_user)
 
 
@@ -424,7 +344,7 @@ async def update_product_stock(
     slug_or_id: str,
     payload: ProductStockUpdateRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(["approver"])),
 ):
     await ensure_store_seeded(db, current_user.organization_id)
     stmt = select(Product).where(Product.organization_id == current_user.organization_id)
@@ -448,7 +368,7 @@ async def update_product_stock(
 async def create_product(
     payload: ProductCreateRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(["approver"])),
 ):
     await ensure_store_seeded(db, current_user.organization_id)
     raw_slug = "-".join(payload.title.lower().split()[:5])
@@ -501,40 +421,7 @@ async def create_return_request(
     current_user: User = Depends(get_current_user),
 ):
     order = await get_order_detail(order_ref, db, current_user)
-    if order.status != "delivered":
-        raise HTTPException(
-            status_code=409,
-            detail=f"Returns can only be requested for delivered orders (current status: {order.status}).",
-        )
-
-    ret = ReturnRequest(
-        id=uuid.uuid4(),
-        organization_id=current_user.organization_id,
-        order_id=order.id,
-        order_number=order.order_number,
-        customer_email=order.customer_email,
-        reason=payload.reason.strip(),
-        resolution_type=payload.resolution_type,
-        comments=payload.comments,
-        status="requested",
-        refund_amount=order.total_amount,
-    )
-    db.add(ret)
-
-    now = datetime.now(timezone.utc)
-    order.status = "return_requested"
-    events = list(order.tracking_events or [])
-    events.append(
-        {
-            "status": "return_requested",
-            "title": f"{payload.resolution_type.title()} Requested",
-            "location": "Customer Portal",
-            "detail": f"Reason: {payload.reason}. Pickup scheduled within 48 hours.",
-            "timestamp": now.isoformat(),
-        }
-    )
-    order.tracking_events = events
-
-    await db.commit()
-    await db.refresh(ret)
-    return ret
+    check = evaluate_return_eligibility(order)
+    if not check["eligible"]:
+        raise HTTPException(409, check["reason"])
+    return await request_return(db, order, payload.reason.strip(), payload.resolution_type, payload.comments)

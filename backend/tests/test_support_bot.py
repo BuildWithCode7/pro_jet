@@ -132,7 +132,7 @@ async def test_support_bot_end_to_end_kb_qa_escalation_and_agent_approval(
                 files={
                     "file": (
                         "faq.txt",
-                        b"Nexora guarantees 99.9% monthly uptime SLA, AES-256 encryption, and SOC 2 Type II compliance.",
+                        b"ShopSphere guarantees 99.9% monthly uptime SLA, AES-256 encryption, and SOC 2 Type II compliance.",
                         "text/plain",
                     )
                 },

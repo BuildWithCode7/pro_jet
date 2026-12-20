@@ -5,6 +5,7 @@ from typing import Any
 from langchain_core.messages import AIMessage, HumanMessage
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.tracing import step
 from app.agents.order_agent.order_service import find_order, serialize_order
 from app.agents.returns_agent.return_service import (
     evaluate_return_eligibility,
@@ -65,6 +66,7 @@ class ReturnsNodes:
         self.llm = llm
         self.embedder = embedder
 
+    @step("parse-query", "span")
     async def parse_query_node(self, state: dict[str, Any]) -> dict[str, Any]:
         start = time.perf_counter()
         clarifications = state.get("clarifications") or {}
@@ -92,6 +94,7 @@ class ReturnsNodes:
             "workflow_status": "parsed",
         }
 
+    @step("execute-return", "tool")
     async def execute_return_node(self, state: dict[str, Any]) -> dict[str, Any]:
         start = time.perf_counter()
         query = ReturnQuery(**(state.get("parsed_query") or {}))
@@ -140,6 +143,7 @@ class ReturnsNodes:
             "workflow_status": "executed",
         }
 
+    @step("compose-answer", "span")
     async def compose_answer_node(self, state: dict[str, Any]) -> dict[str, Any]:
         start = time.perf_counter()
         prompt = COMPOSE_RETURN_PROMPT.format(

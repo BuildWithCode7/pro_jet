@@ -4,6 +4,7 @@ from langgraph.graph import END, StateGraph
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.supervisor.nodes import (
+    research_worker,
     make_order_worker,
     make_returns_worker,
     make_search_worker,
@@ -24,7 +25,7 @@ def build_supervisor_graph(
 ):
     """
     Build the Multi-Agent Supervisor workflow (following multiaiagent.ipynb):
-    START -> supervisor -> (search_agent | order_agent | returns_agent | support_agent) -> supervisor -> END
+    START -> supervisor -> (search_agent | order_agent | returns_agent | support_agent | research_agent) -> supervisor -> END
     """
     workflow = StateGraph(SupervisorState)
 
@@ -34,9 +35,10 @@ def build_supervisor_graph(
     workflow.add_node("returns_agent", make_returns_worker(db=db, llm=llm, embedder=embedder))
     workflow.add_node("support_agent", make_support_worker(db=db, llm=llm, embedder=embedder))
 
+    workflow.add_node("research_agent", research_worker)
     workflow.set_entry_point("supervisor")
 
-    for node in ("supervisor", "search_agent", "order_agent", "returns_agent", "support_agent"):
+    for node in ("supervisor", "search_agent", "order_agent", "returns_agent", "support_agent", "research_agent"):
         workflow.add_conditional_edges(
             node,
             router,
@@ -45,6 +47,7 @@ def build_supervisor_graph(
                 "search_agent": "search_agent",
                 "order_agent": "order_agent",
                 "returns_agent": "returns_agent",
+                "research_agent": "research_agent",
                 "support_agent": "support_agent",
                 END: END,
             },

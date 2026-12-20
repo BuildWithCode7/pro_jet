@@ -136,13 +136,10 @@ def create_chat_model(
     if selected == "gemini":
         if not settings.GEMINI_API_KEY:
             raise LLMConfigurationError("GEMINI_API_KEY is required when LLM_PROVIDER=gemini.")
-        resolved = model or (
-            settings.GEMINI_MODEL if settings.LLM_MODEL == "llama3.2" else settings.LLM_MODEL
-        )
+        resolved = settings.resolve_gemini_model(model)
         return ChatGoogleGenerativeAI(
             model=resolved,
             google_api_key=settings.GEMINI_API_KEY,
-            temperature=0,
         )
 
     if selected == "groq":

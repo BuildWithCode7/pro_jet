@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from app.config import get_settings
 from app.services.observability import observability
+from app.services.tracing import generate
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -45,9 +46,22 @@ def _strip_json_fences(raw: str) -> str:
 def _extract_token_counts(usage_meta: Any) -> tuple[int | None, int | None]:
     if not isinstance(usage_meta, dict):
         return None, None
-    in_tok = usage_meta.get("input_tokens") or usage_meta.get("prompt_tokens")
-    out_tok = usage_meta.get("output_tokens") or usage_meta.get("completion_tokens")
+    in_tok = usage_meta.get("input_tokens", usage_meta.get("prompt_tokens"))
+    out_tok = usage_meta.get("output_tokens", usage_meta.get("completion_tokens"))
     return in_tok, out_tok
+
+
+async def _structured_with_usage(chain, prompt):
+    # A usage-only callback avoids exporting prompts, model responses or graph state.
+    from langchain_core.callbacks import UsageMetadataCallbackHandler
+    handler = UsageMetadataCallbackHandler()
+    result = await chain.ainvoke(prompt, config={"callbacks": [handler]})
+    counts = {}
+    for key in ("input_tokens", "output_tokens"):
+        values = [usage[key] for usage in handler.usage_metadata.values() if key in usage]
+        if values:
+            counts[key] = sum(values)
+    return result, counts
 
 
 def _is_quota_error(exc: Exception) -> bool:
@@ -323,17 +337,16 @@ class GeminiFreeLLMProvider(BaseLLMProvider):
         self.client = ChatGoogleGenerativeAI(
             model=self.model,
             google_api_key=api_key,
-            temperature=0,
         )
 
     async def generate_structured(self, prompt: str, schema: Type[T]) -> LLMResult[T]:
         try:
             structured_llm = self.client.with_structured_output(schema)
-            result = await structured_llm.ainvoke(prompt)
+            result, counts = await _structured_with_usage(structured_llm, prompt)
             if isinstance(result, schema):
-                return LLMResult(value=result)
+                return LLMResult(value=result, **counts)
             if isinstance(result, dict):
-                return LLMResult(value=schema.model_validate(result))
+                return LLMResult(value=schema.model_validate(result), **counts)
             raise LLMProviderError(f"Unexpected Gemini structured response type: {type(result)}")
         except Exception as exc:
             if _is_quota_error(exc):
@@ -379,11 +392,11 @@ class OpenAIOptionalProvider(BaseLLMProvider):
 
     async def generate_structured(self, prompt: str, schema: Type[T]) -> LLMResult[T]:
         structured_llm = self.client.with_structured_output(schema)
-        result = await structured_llm.ainvoke(prompt)
+        result, counts = await _structured_with_usage(structured_llm, prompt)
         if isinstance(result, schema):
-            return LLMResult(value=result)
+            return LLMResult(value=result, **counts)
         if isinstance(result, dict):
-            return LLMResult(value=schema.model_validate(result))
+            return LLMResult(value=schema.model_validate(result), **counts)
         raise LLMProviderError(f"Unexpected OpenAI structured output: {type(result)}")
 
     async def generate_text(self, prompt: str) -> LLMResult[str]:
@@ -617,7 +630,7 @@ class LLMService:
         start = time.perf_counter()
         op = f"structured:{schema.__name__}"
         try:
-            result = await self.adapter.generate_structured(prompt, schema)
+            result = await generate(self.adapter, op, prompt, schema)
             observability.log_llm_call(
                 provider=self.adapter.provider_name,
                 model=self.adapter.model,
@@ -640,7 +653,7 @@ class LLMService:
                 from app.llm.factory import create_llm_provider
                 fallback = create_llm_provider(provider="ollama")
                 fb_start = time.perf_counter()
-                fb_result = await fallback.generate_structured(prompt, schema)
+                fb_result = await generate(fallback, f"{op}:fallback", prompt, schema)
                 observability.log_llm_call(
                     provider=fallback.provider_name,
                     model=fallback.model,
@@ -666,7 +679,7 @@ class LLMService:
         start = time.perf_counter()
         op = "text"
         try:
-            result = await self.adapter.generate_text(prompt)
+            result = await generate(self.adapter, op, prompt)
             observability.log_llm_call(
                 provider=self.adapter.provider_name,
                 model=self.adapter.model,
@@ -688,7 +701,7 @@ class LLMService:
             if self.quota_fallback_provider and self.quota_fallback_provider.lower() == "ollama":
                 from app.llm.factory import create_llm_provider
                 fallback = create_llm_provider(provider="ollama")
-                fb_result = await fallback.generate_text(prompt)
+                fb_result = await generate(fallback, f"{op}:fallback", prompt)
                 return fb_result.value
             raise
         except Exception as exc:

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import ResearchPapers, { type Paper } from "@/components/ResearchPapers";
 import Link from "next/link";
 import { MessageSquare, X, Send, ShieldCheck, AlertTriangle, ShoppingCart, Sparkles } from "lucide-react";
 import { api, SearchMatchProduct } from "@/lib/api";
@@ -9,6 +10,7 @@ import { useStore } from "@/components/StoreContext";
 interface ChatMsg {
   role: "user" | "bot";
   text: string;
+  papers?: Paper[];
   citations?: any[];
   matchedProducts?: SearchMatchProduct[];
   status?: string;
@@ -23,7 +25,7 @@ export default function ChatWidget() {
   const [messages, setMessages] = useState<ChatMsg[]>([
     {
       role: "bot",
-      text: "Hi! I'm ShopSphere AI. Ask me to search items by type, color, size, or budget (e.g., 'burgundy hoodie size L'), check stock, or get support help.",
+      text: "Hi! I'm ShopSphere AI. Ask me to search items by type, color, size, or budget (e.g., 'burgundy hoodie size L'), check stock, or get support help. Try /arxiv attention mechanisms to search public papers on arXiv.",
     },
   ]);
   const [sending, setSending] = useState(false);
@@ -49,6 +51,7 @@ export default function ChatWidget() {
         {
           role: "bot",
           text: res.reply,
+          papers: res.papers,
           citations: res.citations,
           matchedProducts: res.matched_products,
           status: res.status,
@@ -97,6 +100,7 @@ export default function ChatWidget() {
                   }`}
                 >
                   <p className="whitespace-pre-wrap leading-relaxed">{m.text}</p>
+                <ResearchPapers papers={m.papers} />
 
                   {m.matchedProducts && m.matchedProducts.length > 0 && (
                     <div className="space-y-1.5 pt-1 border-t border-slate-100">

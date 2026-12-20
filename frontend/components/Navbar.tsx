@@ -162,6 +162,7 @@ export default function Navbar() {
               )}
             </Link>
 
+            <Link href="/account" className="px-2 text-xs font-semibold hover:underline">Account</Link>
             <Link
               href="/orders"
               className="flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg hover:bg-slate-900 text-xs font-semibold transition"

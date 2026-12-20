@@ -17,6 +17,7 @@ class SupervisorState(MessagesState, total=False):
     orders_list: list[dict[str, Any]]
     return_record: dict[str, Any] | None
     policy_summary: dict[str, Any]
+    papers: list[dict[str, Any]]
     citations: list[dict[str, Any]]
     final_reply: str
     task_complete: bool

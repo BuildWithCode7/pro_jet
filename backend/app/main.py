@@ -1,4 +1,6 @@
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, AsyncExitStack
+from app import dependencies
+from app.services import tracing
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import get_settings
@@ -14,13 +16,21 @@ settings = get_settings()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    try:
-        async with engine.begin() as conn:
-            await conn.run_sync(Base.metadata.create_all)
-    except Exception:
-        pass
-    yield
-    await engine.dispose()
+    settings.validate_deployment()
+    async with AsyncExitStack() as stack:
+        stack.push_async_callback(engine.dispose)
+        if settings.demo:
+            async with engine.begin() as conn:
+                await conn.run_sync(Base.metadata.create_all)
+        else:
+            from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+            uri = settings.DATABASE_URL.replace("postgresql+psycopg:", "postgresql:", 1)
+            saver = await stack.enter_async_context(AsyncPostgresSaver.from_conn_string(uri))
+            await saver.setup()
+            dependencies.global_memory_checkpointer = saver
+        tracing.initialize(settings)
+        stack.push_async_callback(tracing.shutdown)
+        yield
 
 
 app = FastAPI(
@@ -33,7 +43,7 @@ app = FastAPI(
 # CORS Middleware for Next.js frontend
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=["*"] if settings.demo else [settings.STOREFRONT_URL],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

@@ -1,5 +1,4 @@
 import logging
-import time
 from typing import Any
 from app.config import get_settings
 
@@ -19,35 +18,9 @@ logger.setLevel(getattr(logging, settings.LOG_LEVEL.upper(), logging.INFO))
 class ObservabilityService:
     """
     Application observability using standard structured Python logging and
-    optional self-hosted Langfuse tracing (disabled by default).
+    separate opt-in tracing in services.tracing.
     Never logs API keys, passwords, or raw sensitive document bodies.
     """
-
-    def __init__(self):
-        self.langfuse = None
-        if (
-            settings.LANGFUSE_ENABLED
-            and settings.LANGFUSE_PUBLIC_KEY
-            and settings.LANGFUSE_SECRET_KEY
-        ):
-            try:
-                from langfuse import Langfuse
-                self.langfuse = Langfuse(
-                    public_key=settings.LANGFUSE_PUBLIC_KEY,
-                    secret_key=settings.LANGFUSE_SECRET_KEY,
-                    host=settings.LANGFUSE_HOST,
-                )
-                logger.info(
-                    "Self-hosted Langfuse tracing initialized host=%s",
-                    settings.LANGFUSE_HOST,
-                )
-            except ImportError:
-                logger.warning(
-                    "LANGFUSE_ENABLED=true but 'langfuse' package is not installed. "
-                    "Continuing with standard structured logging."
-                )
-            except Exception as exc:
-                logger.warning("Failed to initialize self-hosted Langfuse: %s", exc)
 
     def log_workflow_step(
         self,
@@ -97,24 +70,8 @@ class ObservabilityService:
                 model,
                 operation,
                 duration_ms,
-                error,
+                status,
             )
-
-        if self.langfuse is not None:
-            try:
-                trace = self.langfuse.trace(name=f"llm:{operation}")
-                trace.generation(
-                    name=operation,
-                    model=f"{provider}/{model}",
-                    usage={
-                        "input": input_tokens or 0,
-                        "output": output_tokens or 0,
-                    },
-                    metadata={"duration_ms": round(duration_ms, 2), "status": status},
-                )
-            except Exception:
-                # Never break workflow on observability export failure
-                pass
 
     @staticmethod
     def _sanitize_metadata(data: dict[str, Any]) -> dict[str, Any]:

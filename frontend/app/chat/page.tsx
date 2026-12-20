@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import ResearchPapers, { type Paper } from "@/components/ResearchPapers";
 import Link from "next/link";
 import { Send, ShieldCheck, AlertTriangle, Sparkles, ArrowRight, ShoppingCart, PackageCheck } from "lucide-react";
 import { api, SearchMatchProduct } from "@/lib/api";
@@ -9,6 +10,7 @@ import { useStore } from "@/components/StoreContext";
 interface ChatTurn {
   role: "customer" | "bot";
   text: string;
+  papers?: Paper[];
   citations?: any[];
   matchedProducts?: SearchMatchProduct[];
   parsedFilters?: Record<string, any>;
@@ -19,6 +21,7 @@ interface ChatTurn {
 }
 
 const SAMPLE_PROMPTS = [
+  "Find research papers on graph neural networks",
   "Do you have a burgundy cotton hoodie in size L under $70?",
   "Track order ORD-2026-1003",
   "Check return eligibility for order ORD-2026-1002",
@@ -33,7 +36,7 @@ export default function LiveChatPortalPage() {
   const [turns, setTurns] = useState<ChatTurn[]>([
     {
       role: "bot",
-      text: "Welcome to ShopSphere AI Concierge! Ask me to find products by type, size, color, flavor, or budget—or ask billing/support policy questions (which route to verified human agents when needed).",
+      text: "Welcome to ShopSphere AI Concierge! Ask me to find products by type, size, color, flavor, or budget—or ask billing/support policy questions (which route to verified human agents when needed). Use /arxiv followed by a public topic or paper ID to search arXiv.",
     },
   ]);
   const [sending, setSending] = useState(false);
@@ -56,6 +59,7 @@ export default function LiveChatPortalPage() {
         {
           role: "bot",
           text: res.reply,
+          papers: res.papers,
           citations: res.citations,
           matchedProducts: res.matched_products,
           parsedFilters: res.search_parsed_query,
@@ -177,6 +181,7 @@ export default function LiveChatPortalPage() {
                 }`}
               >
                 <p className="whitespace-pre-wrap leading-relaxed">{turn.text}</p>
+                <ResearchPapers papers={turn.papers} />
 
                 {/* Live Product Cards from Search Agent */}
                 {turn.matchedProducts && turn.matchedProducts.length > 0 && (

@@ -6,12 +6,14 @@ from langchain_core.prompts import ChatPromptTemplate
 from langgraph.graph import END
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.tracing import step, observation, update
 from app.agents.order_agent.nodes import OrderNodes
 from app.agents.returns_agent.nodes import ReturnsNodes
 from app.agents.search_agent.search_nodes import SearchNodes
 from app.agents.supervisor.state import SupervisorState
 from app.agents.support_nodes import SupportNodes
 from app.llm.base import LLMService
+from app.tools.arxiv import parse_command, research_reply, ResearchError
 
 
 # ===================================
@@ -63,11 +65,22 @@ def make_supervisor_agent(chat_model: BaseChatModel):
                 "current_task": task,
             }
 
-        decision = await chain.ainvoke({
-            "task": task,
-            "task_complete": task_complete,
-            "has_reply": has_reply,
-        })
+        if parse_command(task):
+            return {"next_agent": "research_agent", "current_task": task}
+
+        model = getattr(chat_model, "model_name", None) or getattr(chat_model, "model", None)
+        with observation("route-request", "generation", model=model,
+                         input={"message_chars": len(task)}) as span:
+            decision = await chain.ainvoke({
+                "task": task,
+                "task_complete": task_complete,
+                "has_reply": has_reply,
+            })
+            usage = getattr(decision, "usage_metadata", None) or {}
+            tokens = {key: usage[key + "_tokens"] for key in ("input", "output") if key + "_tokens" in usage}
+            choice = str(decision.content).strip().lower()
+            allowed = {"search_agent", "returns_agent", "order_agent", "support_agent", "done"}
+            update(span, usage_details=tokens or None, output={"route": choice if choice in allowed else "other"})
         decision_text = str(decision.content).strip().lower()
 
         if "done" in decision_text:
@@ -95,10 +108,23 @@ def make_supervisor_agent(chat_model: BaseChatModel):
     return supervisor_agent
 
 
+@step("research-agent", "agent")
+async def research_worker(state: SupervisorState):
+    topic, sort = parse_command(state["current_task"])
+    try:
+        result = await research_reply(topic, sort)
+    except (ResearchError, ValueError) as exc:
+        result = {"reply": str(exc), "papers": []}
+    return {"active_agent": "research_agent", "next_agent": "supervisor", "task_complete": True,
+            "messages": [AIMessage(content=result["reply"])], "final_reply": result["reply"],
+            "papers": result["papers"]}
+
+
 def make_search_worker(db: AsyncSession, llm: LLMService):
     """Worker #1: Delegates product search & stock checks to SearchNodes."""
     search_nodes = SearchNodes(db=db, llm=llm)
 
+    @step("search-agent", "agent")
     async def search_worker_agent(state: SupervisorState) -> dict[str, Any]:
         task = state.get("current_task", "")
         sub_state: dict[str, Any] = {
@@ -141,6 +167,7 @@ def make_order_worker(db: AsyncSession, llm: LLMService):
     """Worker #2: Delegates order tracking, listing & cancellation to OrderNodes."""
     order_nodes = OrderNodes(db=db, llm=llm)
 
+    @step("order-agent", "agent")
     async def order_worker_agent(state: SupervisorState) -> dict[str, Any]:
         task = state.get("current_task", "")
         sub_state: dict[str, Any] = {
@@ -197,6 +224,7 @@ def make_returns_worker(db: AsyncSession, llm: LLMService, embedder=None):
     """Worker #3: Delegates return eligibility, policies & return creation to ReturnsNodes."""
     returns_nodes = ReturnsNodes(db=db, llm=llm, embedder=embedder)
 
+    @step("returns-agent", "agent")
     async def returns_worker_agent(state: SupervisorState) -> dict[str, Any]:
         task = state.get("current_task", "")
         sub_state: dict[str, Any] = {
@@ -254,6 +282,7 @@ def make_support_worker(db: AsyncSession, llm: LLMService, embedder=None):
     """Worker #4: Retrieves approved support KB & drafts grounded answer."""
     support_nodes = SupportNodes(db=db, llm=llm, embedder=embedder)
 
+    @step("support-agent", "agent")
     async def support_worker_agent(state: SupervisorState) -> dict[str, Any]:
         task = state.get("current_task", "")
         sub_state: dict[str, Any] = {
@@ -287,11 +316,11 @@ def make_support_worker(db: AsyncSession, llm: LLMService, embedder=None):
 
 def router(
     state: SupervisorState,
-) -> Literal["supervisor", "search_agent", "order_agent", "returns_agent", "support_agent", "__end__"]:
+) -> Literal["supervisor", "search_agent", "order_agent", "returns_agent", "support_agent", "research_agent", "__end__"]:
     """Route to the next agent or END based on SupervisorState."""
     next_agent = state.get("next_agent", "supervisor")
     if next_agent == "end":
         return END
-    if next_agent in ("supervisor", "search_agent", "order_agent", "returns_agent", "support_agent"):
+    if next_agent in ("supervisor", "search_agent", "order_agent", "returns_agent", "support_agent", "research_agent"):
         return next_agent
     return "supervisor"

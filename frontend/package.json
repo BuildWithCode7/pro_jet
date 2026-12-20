@@ -1,8 +1,9 @@
 {
-  "name": "document-operations-frontend",
+  "name": "shopsphere-frontend",
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "test": "node --experimental-strip-types --test tests/api.test.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",

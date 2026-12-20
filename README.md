@@ -1,5 +1,7 @@
 # ShopSphere — E-Commerce Marketplace & Customer Support Bot Platform
 
+**Deployment** — Read [the production checklist](docs/production.md) before using customer data or accepting payments. The default environment is a local demo.
+
 An Amazon / Flipkart-style multi-category e-commerce web application built with **Next.js + Tailwind CSS** and **FastAPI + PostgreSQL/SQLite + pgvector**, paired with a governed **Customer Support Bot** (LangGraph + Groq / Gemini / Ollama + local Sentence Transformers `all-MiniLM-L6-v2`).
 
 ## Phase 1: E-Commerce Storefront Capabilities
@@ -49,3 +51,19 @@ cd g:\My Drive\pro_jet
 ```powershell
 $env:PYTHONPATH="backend"; python -m pytest backend\tests -v
 ```
+
+## arXiv research search
+
+Use the chat widget, /chat or the supervisor to search public preprints. Examples include `/arxiv 1706.03762`, `Find research papers on graph neural networks` and `latest papers on computer vision`. Results include authors, submission date, abstract and links to the paper and PDF. The tool reads metadata only. It does not download PDFs or evaluate research quality.
+
+The authenticated endpoint `POST /api/v1/agents/research` accepts a JSON body such as `{"query":"graph neural networks","limit":5,"sort":"relevance"}`. The limit ranges from 1 to 10. Use `submittedDate` to sort by newest submission. Responses include `reply` and `papers`. The LangChain tool is `app.tools.arxiv.search_arxiv`.
+
+Search terms go to the public arXiv API. Keep sensitive data out of queries. Chat searches do not create support tickets. Repeated queries are cached for 15 minutes per process. The client permits one active request and pauses three seconds after each fetch. For multiple workers, coordinate outbound requests through a shared limiter to comply with the [arXiv API terms](https://info.arxiv.org/help/api/tou.html).
+
+## Langfuse tracing
+
+Install backend requirements, configure the server environment, then restart FastAPI. Set LANGFUSE_ENABLED=true, the project LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY, and LANGFUSE_BASE_URL to your Langfuse project region or self-hosted origin. LANGFUSE_HOST remains the fallback. Keep secrets out of the frontend and repository. APP_ENV labels traces. LANGFUSE_RELEASE optionally identifies a build. LANGFUSE_SAMPLE_RATE is a fraction between 0 and 1 and defaults to 1.
+
+Send a synthetic query to the supervisor and look for shopsphere-supervisor in Traces. Each graph turn has one root with child agents, operations and model generations. Thread or ticket IDs group related turns. The backend exports counts, routing, timing, model names, provider-reported usage and exception classes. It uses keyed pseudonyms for user, tenant and session IDs. Rotating the project secret changes pseudonyms. Raw prompts, arguments, order records, model text and embeddings are deliberately omitted. Avoid attaching a second automatic graph callback that serializes state. Mock models do not report token usage.
+
+Run python -m pytest backend/tests/test_tracing.py from the repository root for offline export, privacy and failure checks. The SDK batches asynchronously and flushes during FastAPI shutdown.
