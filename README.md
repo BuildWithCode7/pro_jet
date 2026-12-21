@@ -1,5 +1,14 @@
 # ShopSphere — E-Commerce Marketplace & Customer Support Bot Platform
 
+## Windows local startup
+
+Open two PowerShell terminals at the project root. Run each command in its own terminal.
+
+- Backend — ` .\start_backend.bat `
+- Frontend — ` .\start_frontend.bat `
+
+Open http://127.0.0.1:3000 when ready. The backend launcher uses shopsphere_dev.db and reads model and tracing settings from backend/.env. The frontend copies source files to a local folder at startup. Restart it after editing the synced source. Stop each terminal server with Ctrl+C.
+
 **Deployment** — Read [the production checklist](docs/production.md) before using customer data or accepting payments. The default environment is a local demo.
 
 An Amazon / Flipkart-style multi-category e-commerce web application built with **Next.js + Tailwind CSS** and **FastAPI + PostgreSQL/SQLite + pgvector**, paired with a governed **Customer Support Bot** (LangGraph + Groq / Gemini / Ollama + local Sentence Transformers `all-MiniLM-L6-v2`).
