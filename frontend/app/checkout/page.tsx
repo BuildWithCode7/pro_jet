@@ -1,4 +1,6 @@
 "use client";
+import { inr } from "@/lib/money";
+
 
 import { FormEvent, useState, useEffect } from "react";
 import Link from "next/link";
@@ -18,7 +20,7 @@ import { api, Order, Quote } from "@/lib/api";
 import { useStore } from "@/components/StoreContext";
 
 export default function CheckoutPage() {
-  const { cart, totalSavings, clearCart, updateQty, removeItem } = useStore();
+  const { cart, locationZip, totalSavings, clearCart, updateQty, removeItem } = useStore();
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -27,6 +29,7 @@ export default function CheckoutPage() {
   const [city, setCity] = useState("");
   const [stateCode, setStateCode] = useState("");
   const [postalCode, setPostalCode] = useState("");
+  useEffect(() => setPostalCode(locationZip), [locationZip]);
 
   const [paymentMethod, setPaymentMethod] = useState<"card" | "upi" | "netbanking" | "cod">("card");
   const [couponInput, setCouponInput] = useState("");
@@ -87,7 +90,7 @@ export default function CheckoutPage() {
           city,
           state: stateCode,
           postal_code: postalCode,
-          country: "United States",
+          country: "India",
         },
         payment_method: paymentMethod,
         coupon_code: appliedCoupon || undefined,
@@ -157,7 +160,7 @@ export default function CheckoutPage() {
                       </p>
                     </div>
                   </div>
-                  <span className="font-bold text-slate-900">${item.line_total.toFixed(2)}</span>
+                  <span className="font-bold text-slate-900">{inr(item.line_total)}</span>
                 </div>
               ))}
             </div>
@@ -166,7 +169,7 @@ export default function CheckoutPage() {
           <div className="flex justify-between items-center pt-4 border-t border-slate-100">
             <div>
               <p className="text-xs text-slate-500">Total Paid ({confirmedOrder.payment_method.toUpperCase()})</p>
-              <p className="text-2xl font-black text-slate-950">${confirmedOrder.total_amount.toFixed(2)}</p>
+              <p className="text-2xl font-black text-slate-950">{inr(confirmedOrder.total_amount)}</p>
             </div>
             <div className="flex space-x-3">
               <Link
@@ -249,10 +252,10 @@ export default function CheckoutPage() {
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Phone Number</label>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Mobile number (+91)</label>
                 <input
                   required
-                  value={phone}
+                  inputMode="tel" pattern="(?:[+]91[ ]?)?[6-9][0-9]{9}" title="Enter a 10-digit Indian mobile number" value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-amber-400"
                 />
@@ -287,10 +290,10 @@ export default function CheckoutPage() {
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Postal Code</label>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">PIN code</label>
                 <input
                   required
-                  value={postalCode}
+                  inputMode="numeric" pattern="[1-9][0-9]{5}" maxLength={6} title="Enter a six-digit PIN code" value={postalCode}
                   onChange={(e) => setPostalCode(e.target.value)}
                   className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-amber-400"
                 />
@@ -370,7 +373,7 @@ export default function CheckoutPage() {
                     </div>
                   </div>
                   <span className="font-extrabold text-sm text-slate-950">
-                    ${(item.price * item.quantity).toFixed(2)}
+                    {inr((item.price * item.quantity))}
                   </span>
                 </div>
               ))}
@@ -417,33 +420,33 @@ export default function CheckoutPage() {
             <div className="space-y-2 pt-3 border-t border-slate-100 text-xs">
               <div className="flex justify-between text-slate-600">
                 <span>Items Subtotal</span>
-                <span>${subtotal.toFixed(2)}</span>
+                <span>{inr(subtotal)}</span>
               </div>
               {totalSavings > 0 && (
                 <div className="flex justify-between text-emerald-700">
                   <span>Catalog Discount Savings</span>
-                  <span>-${totalSavings.toFixed(2)}</span>
+                  <span>-{inr(totalSavings)}</span>
                 </div>
               )}
               {promoDiscount > 0 && (
                 <div className="flex justify-between text-emerald-700 font-bold">
                   <span>Promo ({appliedCoupon})</span>
-                  <span>-${promoDiscount.toFixed(2)}</span>
+                  <span>-{inr(promoDiscount)}</span>
                 </div>
               )}
               <div className="flex justify-between text-slate-600">
                 <span>Express Shipping</span>
                 <span className={shippingFee === 0 ? "text-emerald-700 font-bold" : ""}>
-                  {shippingFee === 0 ? "FREE" : `$${shippingFee.toFixed(2)}`}
+                  {shippingFee === 0 ? "FREE" : inr(shippingFee)}
                 </span>
               </div>
               <div className="flex justify-between text-slate-600">
                 <span>Estimated Tax (8%)</span>
-                <span>${tax.toFixed(2)}</span>
+                <span>{inr(tax)}</span>
               </div>
               <div className="flex justify-between text-base font-black text-slate-950 pt-3 border-t border-slate-200">
                 <span>Order Total</span>
-                <span>${grandTotal.toFixed(2)}</span>
+                <span>{inr(grandTotal)}</span>
               </div>
             </div>
 
@@ -453,12 +456,13 @@ export default function CheckoutPage() {
               </div>
             )}
 
+            <p className="text-xs text-slate-600">Prices shown at a fixed demo rate of ₹80 per US dollar. {quote && !quote.demo && paymentMethod === "card" && <strong>Card charge in USD: {grandTotal.toFixed(2)}.</strong>}</p>
             <button
               type="submit"
               disabled={submitting || !quote}
               className="w-full py-3.5 rounded-xl bg-amber-400 hover:bg-amber-500 disabled:opacity-50 text-slate-950 font-black text-sm shadow-md transition"
             >
-              {submitting ? "Placing Order..." : `Place Order ($${grandTotal.toFixed(2)})`}
+              {submitting ? "Placing Order..." : `Place Order (${inr(grandTotal)})`}
             </button>
 
             <div className="flex items-center justify-center space-x-1.5 text-[11px] text-slate-500">

@@ -6,7 +6,7 @@ import ChatWidget from "@/components/ChatWidget";
 import { StoreProvider } from "@/components/StoreContext";
 
 export const metadata = {
-  title: "ShopSphere — Online Shopping for Electronics, Mobiles, Fashion & Home",
+  title: "ShopSphere India — Online Shopping for Electronics, Mobiles, Fashion & Home",
   description:
     "Amazon/Flipkart-style multi-category storefront with AI studio photography, live stock inventory, instant checkout, and order tracking.",
 };
@@ -18,7 +18,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className="min-h-screen bg-slate-100 text-slate-900 flex flex-col">
+      <body className="min-h-screen bg-[#f1f3f6] text-slate-900 flex flex-col">
         <StoreProvider>
           <Navbar />
           <CartDrawer />

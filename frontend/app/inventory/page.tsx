@@ -1,4 +1,6 @@
 "use client";
+import { inr, INR_PER_USD } from "@/lib/money";
+
 
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
@@ -18,8 +20,8 @@ export default function InventoryPage() {
   const [newCategory, setNewCategory] = useState("Electronics");
   const [newSubcategory, setNewSubcategory] = useState("Accessories");
   const [newSku, setNewSku] = useState("");
-  const [newPrice, setNewPrice] = useState("99");
-  const [newMrp, setNewMrp] = useState("129");
+  const [newPrice, setNewPrice] = useState("7999");
+  const [newMrp, setNewMrp] = useState("9999");
   const [newStock, setNewStock] = useState("25");
   const [newDesc, setNewDesc] = useState("");
 
@@ -69,8 +71,8 @@ export default function InventoryPage() {
         subcategory: newSubcategory,
         sku: newSku,
         description: newDesc,
-        price: Number(newPrice),
-        mrp: Number(newMrp),
+        price: Number(newPrice) / INR_PER_USD,
+        mrp: Number(newMrp) / INR_PER_USD,
         stock_qty: Number(newStock),
       });
       setShowCreate(false);
@@ -188,7 +190,7 @@ export default function InventoryPage() {
               step="0.01"
               value={newPrice}
               onChange={(e) => setNewPrice(e.target.value)}
-              placeholder="Sale Price ($)"
+              placeholder="Sale Price (₹)"
               className="px-3 py-2 border border-slate-300 rounded-lg"
             />
             <input
@@ -197,7 +199,7 @@ export default function InventoryPage() {
               step="0.01"
               value={newMrp}
               onChange={(e) => setNewMrp(e.target.value)}
-              placeholder="List MRP ($)"
+              placeholder="List MRP (₹)"
               className="px-3 py-2 border border-slate-300 rounded-lg"
             />
             <input
@@ -271,9 +273,9 @@ export default function InventoryPage() {
                   <td className="px-4 py-3 font-mono font-semibold text-slate-700">{p.sku}</td>
                   <td className="px-4 py-3 text-slate-600">{p.category}</td>
                   <td className="px-4 py-3">
-                    <span className="font-extrabold text-slate-950">${p.price.toFixed(2)}</span>
+                    <span className="font-extrabold text-slate-950">{inr(p.price)}</span>
                     <span className="block text-[10px] text-slate-400 line-through">
-                      ${p.mrp.toFixed(2)}
+                      {inr(p.mrp)}
                     </span>
                   </td>
                   <td className="px-4 py-3 text-slate-600">

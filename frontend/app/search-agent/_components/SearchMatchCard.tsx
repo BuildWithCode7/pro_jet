@@ -1,4 +1,6 @@
 "use client";
+import { inr } from "@/lib/money";
+
 
 import Link from "next/link";
 import { PackageCheck, ShieldCheck, ShoppingCart, Truck } from "lucide-react";
@@ -47,9 +49,9 @@ export function SearchMatchCard({ item, onAddToCart }: Props) {
 
           <div className="flex items-center justify-between">
             <div className="flex items-baseline space-x-2">
-              <span className="text-lg font-black text-slate-950">${item.price.toFixed(2)}</span>
+              <span className="text-lg font-black text-slate-950">{inr(item.price)}</span>
               {item.mrp > item.price && (
-                <span className="text-xs text-slate-400 line-through">${item.mrp.toFixed(2)}</span>
+                <span className="text-xs text-slate-400 line-through">{inr(item.mrp)}</span>
               )}
             </div>
             <span

@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
+import { inr, INR_PER_USD } from "@/lib/money";
 import Link from "next/link";
 import {
   ChevronLeft,
@@ -23,50 +24,22 @@ import ProductCard from "@/components/ProductCard";
 import { useStore } from "@/components/StoreContext";
 
 const HERO_SLIDES = [
-  {
-    badge: "MEGA SAVINGS FESTIVAL",
-    title: "Studio Audio, 4K OLED & Flagship Tech",
-    subtitle:
-      "Save up to 38% on top-rated headphones, OLED monitors, and 5G smartphones with live inventory & FREE next-day delivery over $50.",
-    ctaLabel: "Shop Electronics",
-    href: "/?category=Electronics",
-    gradient: "from-slate-950 via-indigo-950 to-slate-900",
-    accent: "text-amber-400",
-    featuredImage: "/products/sonicpulse-anc-headphones.jpg",
-  },
-  {
-    badge: "HEALTH & MEDICAL ESSENTIALS",
-    title: "Clinical Monitors, Oximeters & First Aid",
-    subtitle:
-      "Shop FDA-cleared blood pressure monitors, contactless thermometers, OLED pulse oximeters & sterile emergency trauma kits.",
-    ctaLabel: "Shop Health & Medical",
-    href: "/?category=Health%20%26%20Medical",
-    gradient: "from-slate-950 via-cyan-950 to-slate-900",
-    accent: "text-cyan-400",
-    featuredImage: "/products/medcare-bp-monitor-pro.jpg",
-  },
-  {
-    badge: "SPORTS NUTRITION & FITNESS",
-    title: "Whey Isolate, Creatine & Pre-Workout",
-    subtitle:
-      "Fuel recovery with lab-tested grass-fed whey isolate, pure micronized creatine, pre-workout combos & daily Omega-3 multis.",
-    ctaLabel: "Shop Supplements",
-    href: "/?category=Workout%20Supplements",
-    gradient: "from-zinc-950 via-rose-950 to-slate-950",
-    accent: "text-rose-400",
-    featuredImage: "/products/purewhey-isolate-chocolate-2kg.jpg",
-  },
-  {
-    badge: "ALL-SEASON FASHION & CLOTHING",
-    title: "Oxford Shirts, Stretch Denim & Outerwear",
-    subtitle:
-      "Upgrade your wardrobe with 420GSM hoodies, selvedge stretch denim, packable puffer jackets & performance training tees.",
-    ctaLabel: "Shop Clothing",
-    href: "/?category=Fashion%20%26%20Apparel",
-    gradient: "from-slate-900 via-emerald-950 to-slate-950",
-    accent: "text-emerald-400",
-    featuredImage: "/products/alpineguard-lightweight-puffer-jacket.jpg",
-  },
+  { badge: "THE BIG TECH SALE", title: "Big sound. Bigger savings.",
+    subtitle: "Headphones, speakers and more. Take 10% off with WELCOME10.",
+    ctaLabel: "Explore electronics", href: "/?category=Electronics",
+    gradient: "from-amber-50 via-orange-100 to-orange-300", featuredImage: "/products/sonicpulse-anc-headphones.jpg" },
+  { badge: "THE STYLE EDIT", title: "Layer up for less.",
+    subtitle: "Discover jackets, cotton hoodies and everyday denim.",
+    ctaLabel: "Shop fashion", href: "/?category=Fashion%20%26%20Apparel",
+    gradient: "from-rose-50 via-pink-100 to-rose-300", featuredImage: "/products/alpineguard-lightweight-puffer-jacket.jpg" },
+  { badge: "HOME & KITCHEN", title: "Your café, at home.",
+    subtitle: "Explore espresso makers and kitchen essentials. Free delivery from ₹4,000.",
+    ctaLabel: "Shop for home", href: "/?category=Home%20%26%20Kitchen",
+    gradient: "from-teal-50 via-cyan-100 to-teal-300", featuredImage: "/products/baristapro-espresso-maker.jpg" },
+  { badge: "FITNESS STORE", title: "Ready for your next rep?",
+    subtitle: "Browse protein powders, creatine and workout bundles.",
+    ctaLabel: "Explore fitness", href: "/?category=Workout%20Supplements",
+    gradient: "from-sky-50 via-blue-100 to-blue-300", featuredImage: "/products/purewhey-isolate-chocolate-2kg.jpg" },
 ];
 
 const CATEGORY_CARDS = [
@@ -104,10 +77,10 @@ const CATEGORY_CARDS = [
 
 const PRICE_PRESETS = [
   { key: "all", label: "All Prices", min: undefined, max: undefined },
-  { key: "u75", label: "Under $75", min: 0, max: 75 },
-  { key: "75_200", label: "$75 – $200", min: 75, max: 200 },
-  { key: "200_500", label: "$200 – $500", min: 200, max: 500 },
-  { key: "500p", label: "$500+", min: 500, max: undefined },
+  { key: "budget", label: "Up to ₹2,000", min: 0, max: 2000 / INR_PER_USD },
+  { key: "value", label: "₹2,000 – ₹5,000", min: 2000 / INR_PER_USD, max: 5000 / INR_PER_USD },
+  { key: "mid", label: "₹5,000 – ₹15,000", min: 5000 / INR_PER_USD, max: 15000 / INR_PER_USD },
+  { key: "premium", label: "₹15,000+", min: 15000 / INR_PER_USD, max: undefined },
 ];
 
 function StorefrontContent() {
@@ -211,49 +184,40 @@ function StorefrontContent() {
     inStockOnly ||
     wishlistOnly;
 
+  const deals = products.filter(p => p.stock_qty > 0 && p.discount_percent > 0)
+    .sort((a,b) => b.discount_percent - a.discount_percent).slice(0, 10);
   const currentSlide = HERO_SLIDES[slideIdx];
 
   return (
     <div className="pb-12">
+      {!hasActiveFilters && (
+        <nav aria-label="Shop by department" className="mx-auto flex max-w-7xl overflow-x-auto bg-white px-2 py-3 shadow-sm sm:my-3 sm:rounded-xl">
+          {CATEGORY_CARDS.map(card => (
+            <Link key={card.name} href={"/?category=" + encodeURIComponent(card.name)}
+              className="group flex min-w-[126px] flex-1 flex-col items-center gap-1.5 text-center text-xs font-bold text-slate-800 hover:text-blue-700">
+              <img src={card.image} alt="" className="h-14 w-20 object-contain transition group-hover:scale-110 sm:h-16"/>
+              {card.name}
+            </Link>
+          ))}
+        </nav>
+      )}
       {/* Hero Banner Carousel */}
-      {!urlQuery && !wishlistOnly && (
-        <section className={`relative bg-gradient-to-r ${currentSlide.gradient} text-white overflow-hidden`}>
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-14 grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
-            <div className="md:col-span-7 space-y-4">
-              <span className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-[11px] font-bold tracking-wider">
-                <Sparkles className={`w-3.5 h-3.5 ${currentSlide.accent}`} />
-                <span>{currentSlide.badge}</span>
+      {!hasActiveFilters && (
+        <section className={`relative mx-auto max-w-7xl overflow-hidden bg-gradient-to-r sm:rounded-xl ${currentSlide.gradient}`}>
+          <div className="relative flex items-center justify-between gap-2 px-5 pb-10 pt-7 sm:px-16 md:px-24">
+            <div className="z-10 w-3/5 space-y-3 text-blue-950">
+              <span className="inline-flex items-center gap-1 text-[10px] font-black tracking-widest text-blue-800 sm:text-xs">
+                <Sparkles className="h-4 w-4" />{currentSlide.badge}
               </span>
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-[1.1]">
-                {currentSlide.title}
-              </h1>
-              <p className="text-sm sm:text-base text-slate-300 max-w-xl leading-relaxed">
-                {currentSlide.subtitle}
-              </p>
-              <div className="flex flex-wrap items-center gap-3 pt-2">
-                <Link
-                  href={currentSlide.href}
-                  className="px-6 py-3 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-extrabold text-sm shadow-lg transition"
-                >
-                  {currentSlide.ctaLabel}
-                </Link>
-                <Link
-                  href="/orders"
-                  className="px-5 py-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold text-sm transition"
-                >
-                  Track Active Orders
-                </Link>
-              </div>
+              <h1 className="max-w-lg text-2xl font-black leading-tight tracking-tight sm:text-4xl lg:text-5xl">{currentSlide.title}</h1>
+              <p className="max-w-md text-xs font-medium text-slate-700 sm:text-base">{currentSlide.subtitle}</p>
+              <Link href={currentSlide.href} className="inline-flex items-center gap-1 rounded-lg bg-blue-800 px-4 py-2.5 text-xs font-bold text-white hover:bg-blue-900 sm:text-sm">
+                {currentSlide.ctaLabel}<ChevronRight className="h-4 w-4" />
+              </Link>
             </div>
-
-            <div className="md:col-span-5 flex justify-center">
-              <div className="w-72 sm:w-80 h-60 rounded-2xl overflow-hidden border border-white/20 shadow-2xl bg-white p-4 flex items-center justify-center">
-                <img
-                  src={currentSlide.featuredImage}
-                  alt={currentSlide.title}
-                  className="w-full h-full object-contain"
-                />
-              </div>
+            <div className="relative grid w-2/5 place-items-center">
+              <div className="absolute aspect-square w-full max-w-xs rounded-full border-2 border-white/80 bg-white/50 shadow-[0_0_0_14px_#ffffff26,0_0_0_30px_#ffffff36,0_0_0_60px_#ffffff20]" />
+              <img src={currentSlide.featuredImage} alt="" className="relative h-36 w-full -rotate-6 object-contain mix-blend-multiply sm:h-56" />
             </div>
           </div>
 
@@ -278,7 +242,7 @@ function StorefrontContent() {
                 key={idx}
                 onClick={() => setSlideIdx(idx)}
                 className={`h-2 rounded-full transition-all ${
-                  idx === slideIdx ? "w-7 bg-amber-400" : "w-2 bg-white/40 hover:bg-white/60"
+                  idx === slideIdx ? "w-7 bg-blue-800" : "w-2 bg-blue-950/25 hover:bg-blue-950/50"
                 }`}
                 aria-label={`Go to slide ${idx + 1}`}
               />
@@ -287,28 +251,44 @@ function StorefrontContent() {
         </section>
       )}
 
-      {/* Trust Bar + Category Cards */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 space-y-6">
+      {!hasActiveFilters && deals.length > 0 && (
+        <section className="mx-auto mt-3 max-w-7xl bg-white p-4 shadow-sm sm:rounded-xl">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-lg font-extrabold tracking-tight sm:text-xl">Top deals today</h2>
+            <Link href="/?deals=true" className="rounded-md bg-blue-700 px-3 py-2 text-xs font-bold text-white hover:bg-blue-900">View all deals →</Link>
+          </div>
+          <div className="flex snap-x gap-3 overflow-x-auto pb-3">
+            {deals.map(p => <Link key={p.id} href={"/products/" + p.slug}
+              className="group w-36 shrink-0 snap-start rounded-lg border border-slate-100 p-2 hover:border-blue-300 sm:w-48">
+              <img src={p.image_url} alt="" className="mb-3 h-28 w-full object-contain transition group-hover:scale-105 sm:h-32" />
+              <span className="rounded bg-rose-700 px-2 py-1 text-[11px] font-bold text-white">{p.discount_percent}% off</span>
+              <p className="mt-2 truncate text-xs text-slate-700">{p.title}</p>
+              <strong>{inr(p.price)}</strong> <del className="text-xs text-slate-500">{inr(p.mrp)}</del>
+            </Link>)}
+          </div>
+        </section>
+      )}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-3 space-y-4">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
           <div className="flex items-center space-x-3">
             <Truck className="w-6 h-6 text-amber-600 shrink-0" />
             <div>
               <p className="text-xs font-bold text-slate-900">Free Express Delivery</p>
-              <p className="text-[11px] text-slate-500">On orders above $50</p>
+              <p className="text-[11px] text-slate-500">From ₹4,000 after discounts</p>
             </div>
           </div>
           <div className="flex items-center space-x-3">
             <RotateCcw className="w-6 h-6 text-emerald-600 shrink-0" />
             <div>
-              <p className="text-xs font-bold text-slate-900">Easy 30-Day Returns</p>
-              <p className="text-[11px] text-slate-500">Instant pickup &amp; refunds</p>
+              <p className="text-xs font-bold text-slate-900">Easy returns</p>
+              <p className="text-[11px] text-slate-500">Check item eligibility</p>
             </div>
           </div>
           <div className="flex items-center space-x-3">
             <ShieldCheck className="w-6 h-6 text-blue-600 shrink-0" />
             <div>
-              <p className="text-xs font-bold text-slate-900">ShopSphere Assured</p>
-              <p className="text-[11px] text-slate-500">Real-time stock &amp; warranties</p>
+              <p className="text-xs font-bold text-slate-900">Cash on delivery</p>
+              <p className="text-[11px] text-slate-500">On eligible products</p>
             </div>
           </div>
           <div className="flex items-center space-x-3">
@@ -319,31 +299,6 @@ function StorefrontContent() {
             </div>
           </div>
         </div>
-
-        {/* Category Showcase Tiles */}
-        {!hasActiveFilters && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
-            {CATEGORY_CARDS.map((card) => (
-              <button
-                key={card.name}
-                onClick={() => setSelectedCategory(card.name)}
-                className="text-left bg-white rounded-xl border border-slate-200 hover:border-amber-400 p-4 shadow-sm hover:shadow transition group"
-              >
-                <div className="aspect-[16/10] rounded-lg overflow-hidden bg-white border border-slate-100 p-2 mb-3">
-                  <img
-                    src={card.image}
-                    alt={card.name}
-                    className="w-full h-full object-contain group-hover:scale-105 transition duration-300"
-                  />
-                </div>
-                <h3 className="text-sm font-bold text-slate-900 group-hover:text-amber-700">
-                  {card.name}
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">{card.tagline}</p>
-              </button>
-            ))}
-          </div>
-        )}
 
         {/* Main Storefront Body: Sidebar Filters + Product Grid */}
         <div className="flex flex-col lg:flex-row gap-6 items-start">

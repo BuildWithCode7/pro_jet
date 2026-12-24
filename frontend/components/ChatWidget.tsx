@@ -1,4 +1,8 @@
 "use client";
+import { budgetToUsd, localisePrices } from "@/lib/money";
+
+import { inr } from "@/lib/money";
+
 
 import { useState } from "react";
 import ResearchPapers, { type Paper } from "@/components/ResearchPapers";
@@ -41,7 +45,7 @@ export default function ChatWidget() {
 
     try {
       const res = await api.supportChat({
-        message: userText,
+        message: budgetToUsd(userText),
         ticket_id: ticketId,
         customer_email: "widget.visitor@example.com",
       });
@@ -50,7 +54,7 @@ export default function ChatWidget() {
         ...prev,
         {
           role: "bot",
-          text: res.reply,
+          text: localisePrices(res.reply),
           papers: res.papers,
           citations: res.citations,
           matchedProducts: res.matched_products,
@@ -122,7 +126,7 @@ export default function ChatWidget() {
                             <div className="min-w-0">
                               <p className="font-semibold text-[11px] text-slate-900 truncate">{p.title}</p>
                               <p className="text-[10px] text-slate-600">
-                                <strong>${p.price.toFixed(2)}</strong> &bull;{" "}
+                                <strong>{inr(p.price)}</strong> &bull;{" "}
                                 <span className={p.stock_qty > 0 ? "text-emerald-700 font-bold" : "text-red-600"}>
                                   {p.stock_qty > 0 ? `${p.stock_qty} in stock` : "Out of Stock"}
                                 </span>

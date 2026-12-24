@@ -24,3 +24,12 @@ test("hosted checkout returns its redirect without treating the order as paid", 
   t.mock.method(globalThis, "fetch", async () => Response.json(pending));
   assert.deepEqual(await api.createOrder({payment_method: "card"}), pending);
 });
+
+import { inr, budgetToUsd, localisePrices } from "../lib/money.ts";
+
+test("Indian storefront prices and agent budgets use the same rate", () => {
+  assert.equal(inr(1500), "₹1,20,000");
+  assert.equal(budgetToUsd("under ₹4,000"), "under $50.00");
+  assert.equal(localisePrices("Total: $50.00"), "Total: ₹4,000");
+  assert.equal(inr(6.99), "₹559.2");
+});

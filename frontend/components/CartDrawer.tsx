@@ -1,4 +1,6 @@
 "use client";
+import { inr } from "@/lib/money";
+
 
 import Link from "next/link";
 import { X, ShoppingBag, Plus, Minus, Trash2, Truck, ArrowRight, ShieldCheck } from "lucide-react";
@@ -59,7 +61,7 @@ export default function CartDrawer() {
               <span>Your order qualifies for <strong>FREE Express Delivery!</strong></span>
             ) : (
               <span>
-                Add <strong>${remainingForFreeShip.toFixed(2)}</strong> more for FREE Express Shipping
+                Add <strong>{inr(remainingForFreeShip)}</strong> more for FREE Express Shipping
               </span>
             )}
           </div>
@@ -117,11 +119,11 @@ export default function CartDrawer() {
 
                   <div className="flex items-baseline space-x-2 mt-1.5">
                     <span className="text-sm font-bold text-slate-900">
-                      ${(item.price * item.quantity).toFixed(2)}
+                      {inr((item.price * item.quantity))}
                     </span>
                     {item.mrp > item.price && (
                       <span className="text-[11px] text-slate-400 line-through">
-                        ${(item.mrp * item.quantity).toFixed(2)}
+                        {inr((item.mrp * item.quantity))}
                       </span>
                     )}
                   </div>
@@ -165,12 +167,12 @@ export default function CartDrawer() {
             <div className="space-y-1 text-xs">
               <div className="flex justify-between text-slate-600">
                 <span>Subtotal ({itemCount} items)</span>
-                <span className="font-semibold text-slate-900">${subtotal.toFixed(2)}</span>
+                <span className="font-semibold text-slate-900">{inr(subtotal)}</span>
               </div>
               {totalSavings > 0 && (
                 <div className="flex justify-between text-emerald-700 font-medium">
                   <span>Instant Deal Savings</span>
-                  <span>-${totalSavings.toFixed(2)}</span>
+                  <span>-{inr(totalSavings)}</span>
                 </div>
               )}
             </div>

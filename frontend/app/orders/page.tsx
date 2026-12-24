@@ -1,4 +1,6 @@
 "use client";
+import { inr } from "@/lib/money";
+
 
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
@@ -198,7 +200,7 @@ export default function OrdersPage() {
                     </div>
                     <div>
                       <span className="text-slate-500 uppercase text-[10px] font-bold block">Total</span>
-                      <span className="font-extrabold text-slate-900">${order.total_amount.toFixed(2)}</span>
+                      <span className="font-extrabold text-slate-900">{inr(order.total_amount)}</span>
                     </div>
                     <div>
                       <span className="text-slate-500 uppercase text-[10px] font-bold block">Carrier &amp; Tracking</span>
@@ -321,7 +323,7 @@ export default function OrdersPage() {
                             </div>
                           </div>
                           <span className="font-bold text-slate-900 shrink-0">
-                            ${item.line_total.toFixed(2)}
+                            {inr(item.line_total)}
                           </span>
                         </div>
                       ))}
@@ -373,7 +375,7 @@ export default function OrdersPage() {
                 onChange={(e) => setResolutionType(e.target.value)}
                 className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
               >
-                <option value="refund">Full Refund (${returnTarget.total_amount.toFixed(2)})</option>
+                <option value="refund">Full Refund ({inr(returnTarget.total_amount)})</option>
                 <option value="replacement">Free Express Replacement</option>
               </select>
             </div>

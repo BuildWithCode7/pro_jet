@@ -1,4 +1,8 @@
 "use client";
+import { localisePrices } from "@/lib/money";
+
+import { inr } from "@/lib/money";
+
 
 import { FormEvent, useState } from "react";
 import { CheckCircle2, RotateCcw, ShieldCheck, Sparkles, XCircle } from "lucide-react";
@@ -114,7 +118,7 @@ export default function ReturnsAgentPage() {
             </div>
 
             <p className="text-sm text-slate-900 font-medium bg-slate-50 p-4 rounded-xl border border-slate-200">
-              {response.reply}
+              {localisePrices(response.reply)}
             </p>
 
             {response.status === "awaiting_confirmation" && (
@@ -149,7 +153,7 @@ export default function ReturnsAgentPage() {
               </p>
               <p className="text-xs text-emerald-800">
                 Status: <strong>{response.return_record.status}</strong> &bull; Refund Estimate:{" "}
-                <strong>${Number(response.return_record.refund_amount).toFixed(2)}</strong> &bull; Reason:{" "}
+                <strong>{inr(Number(response.return_record.refund_amount))}</strong> &bull; Reason:{" "}
                 {response.return_record.reason}
               </p>
             </div>

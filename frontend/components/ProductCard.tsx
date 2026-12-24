@@ -1,4 +1,6 @@
 "use client";
+import { inr } from "@/lib/money";
+
 
 import Link from "next/link";
 import { Star, ShoppingCart, Truck, ShieldCheck, Heart, PackageCheck } from "lucide-react";
@@ -109,11 +111,11 @@ export default function ProductCard({ product }: { product: Product }) {
           <div className="flex items-baseline justify-between">
             <div className="flex items-baseline space-x-2">
               <span className="text-lg font-extrabold text-slate-950">
-                ${product.price.toFixed(2)}
+                {inr(product.price)}
               </span>
               {product.mrp > product.price && (
                 <span className="text-xs text-slate-400 line-through">
-                  ${product.mrp.toFixed(2)}
+                  {inr(product.mrp)}
                 </span>
               )}
             </div>

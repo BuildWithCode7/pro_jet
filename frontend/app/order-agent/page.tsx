@@ -1,4 +1,8 @@
 "use client";
+import { localisePrices } from "@/lib/money";
+
+import { inr } from "@/lib/money";
+
 
 import { FormEvent, useState } from "react";
 import Link from "next/link";
@@ -115,7 +119,7 @@ export default function OrderAgentPage() {
             </div>
 
             <p className="text-sm text-slate-900 font-medium bg-slate-50 p-4 rounded-xl border border-slate-200">
-              {response.reply}
+              {localisePrices(response.reply)}
             </p>
 
             {response.status === "awaiting_confirmation" && (
@@ -157,7 +161,7 @@ export default function OrderAgentPage() {
                     {response.order.status}
                   </span>
                   <p className="text-sm font-black text-slate-900 mt-1">
-                    ${Number(response.order.total_amount).toFixed(2)} ({response.order.payment_status})
+                    {inr(Number(response.order.total_amount))} ({response.order.payment_status})
                   </p>
                 </div>
               </div>
@@ -191,7 +195,7 @@ export default function OrderAgentPage() {
                   <div>
                     <p className="font-bold text-slate-900 text-sm">{ord.order_number}</p>
                     <p className="text-xs text-slate-500">
-                      Status: <strong className="uppercase">{ord.status}</strong> &bull; ${Number(ord.total_amount).toFixed(2)}
+                      Status: <strong className="uppercase">{ord.status}</strong> &bull; {inr(Number(ord.total_amount))}
                     </p>
                   </div>
                   <button

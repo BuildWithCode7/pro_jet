@@ -1,4 +1,6 @@
 "use client";
+import { localisePrices } from "@/lib/money";
+
 
 import { AlertCircle, CheckCircle2, Tag, XCircle } from "lucide-react";
 import { SearchAgentResponse } from "@/lib/api";
@@ -63,7 +65,7 @@ export function SearchSummaryCard({ response }: Props) {
       </div>
 
       <p className="text-sm text-slate-900 leading-relaxed font-medium bg-slate-50 p-4 rounded-xl border border-slate-200">
-        {response.reply}
+        {localisePrices(response.reply)}
       </p>
 
       {filters.length > 0 && (

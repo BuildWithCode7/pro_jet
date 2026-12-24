@@ -47,7 +47,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [wishlist, setWishlist] = useState<string[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
-  const [locationZip, setLocationZipState] = useState("Austin 78701");
+  const [locationZip, setLocationZipState] = useState("560001");
   const [toast, setToast] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
@@ -58,7 +58,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const savedWish = localStorage.getItem(WISHLIST_STORAGE_KEY);
       if (savedWish) setWishlist(JSON.parse(savedWish));
       const savedLoc = localStorage.getItem(LOC_STORAGE_KEY);
-      if (savedLoc) setLocationZipState(savedLoc);
+      if (savedLoc && /^[1-9]\d{5}$/.test(savedLoc)) setLocationZipState(savedLoc);
     } catch {
       // ignore storage errors
     } finally {

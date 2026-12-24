@@ -49,25 +49,25 @@ export default function Navbar() {
   return (
     <header className="sticky top-0 z-40 shadow-md">
       {/* Primary Amazon/Flipkart-inspired Dark Header */}
-      <div className="bg-slate-950 text-white">
+      <div className="bg-[#1257cb] text-white">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
           {/* Store Logo & Delivery Pincode */}
           <div className="flex items-center space-x-3 shrink-0">
             <Link href="/" className="flex items-center space-x-2 group">
-              <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-slate-950 font-black text-base shadow">
+              <div className="hidden sm:flex w-9 h-9 rounded-lg bg-gradient-to-br from-amber-400 to-orange-500 items-center justify-center text-slate-950 font-black text-base shadow">
                 S
               </div>
               <div className="leading-tight">
                 <span className="font-extrabold text-lg tracking-tight text-white">
                   Shop<span className="text-amber-400">Sphere</span>
                 </span>
-                <span className="block text-[9px] uppercase tracking-widest text-slate-400 font-semibold">
-                  Assured Marketplace
+                <span className="block text-[9px] uppercase tracking-widest text-blue-100 font-semibold">
+                  India • Online Store
                 </span>
               </div>
             </Link>
 
-            <div className="hidden lg:block relative">
+            <div className="hidden xl:block relative">
               <button
                 onClick={() => {
                   setTempZip(locationZip);
@@ -77,9 +77,9 @@ export default function Navbar() {
               >
                 <MapPin className="w-4 h-4 text-amber-400 shrink-0" />
                 <div className="leading-tight">
-                  <span className="block text-[10px] text-slate-400">Deliver to</span>
+                  <span className="block text-[10px] text-blue-100">Deliver to</span>
                   <span className="text-xs font-bold text-white flex items-center">
-                    {locationZip} <ChevronDown className="w-3 h-3 ml-0.5 text-slate-400" />
+                    {locationZip} <ChevronDown className="w-3 h-3 ml-0.5 text-blue-100" />
                   </span>
                 </div>
               </button>
@@ -89,12 +89,12 @@ export default function Navbar() {
                   onSubmit={handleLocSave}
                   className="absolute left-0 top-12 w-60 bg-white text-slate-900 p-3 rounded-xl shadow-xl border border-slate-200 z-50 space-y-2"
                 >
-                  <p className="text-xs font-bold text-slate-800">Update Delivery City / ZIP</p>
+                  <p className="text-xs font-bold text-slate-800">Delivery PIN code</p>
                   <input
                     type="text"
                     value={tempZip}
                     onChange={(e) => setTempZip(e.target.value)}
-                    placeholder="e.g., Austin 78701"
+                    placeholder="e.g. 560001" inputMode="numeric" pattern="[1-9][0-9]{5}" maxLength={6} required
                     className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 outline-none"
                   />
                   <div className="flex justify-end space-x-2">
@@ -118,14 +118,14 @@ export default function Navbar() {
           </div>
 
           {/* Wide Instant Search Bar */}
-          <form onSubmit={handleSearchSubmit} className="flex-1 max-w-2xl hidden sm:flex">
+          <form onSubmit={handleSearchSubmit} className="flex-1 max-w-2xl min-w-0 hidden sm:flex">
             <div className="flex w-full rounded-lg overflow-hidden bg-white focus-within:ring-2 focus-within:ring-amber-400">
               <input
                 type="text"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Search ShopSphere for phones, laptops, headphones, sneakers, espresso..."
-                className="flex-1 px-4 py-2 text-sm text-slate-900 placeholder:text-slate-400 outline-none"
+                placeholder="Search for products, brands and more"
+                className="flex-1 min-w-0 px-4 py-2 text-sm text-slate-900 placeholder:text-slate-500 outline-none"
               />
               <button
                 type="submit"
@@ -141,7 +141,7 @@ export default function Navbar() {
           <nav className="flex items-center space-x-1.5 sm:space-x-2.5 shrink-0">
             <Link
               href="/search-agent"
-              className="hidden sm:flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-amber-400/40 text-xs font-bold text-amber-300 transition"
+              className="hidden lg:flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg bg-blue-800 hover:bg-blue-900 border border-amber-400/40 text-xs font-bold text-amber-300 transition"
               title="AI Product Search & Availability Agent"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-400" />
@@ -164,15 +164,15 @@ export default function Navbar() {
 
             <Link href="/account" className="px-2 text-xs font-semibold hover:underline">Account</Link>
             <Link
-              href="/orders"
+              href="/orders" aria-label="My orders"
               className="flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg hover:bg-slate-900 text-xs font-semibold transition"
             >
               <Package className="w-4 h-4 text-amber-400" />
               <div className="hidden md:block leading-tight">
-                <span className="block text-[10px] text-slate-400">Returns</span>
+                <span className="block text-[10px] text-blue-100">Returns</span>
                 <span>&amp; Orders</span>
               </div>
-              <span className="md:hidden">Orders</span>
+              <span className="hidden sm:block md:hidden">Orders</span>
             </Link>
 
             <Link
@@ -194,11 +194,11 @@ export default function Navbar() {
             </Link>
 
             <button
-              onClick={() => setCartOpen(true)}
-              className="relative flex items-center space-x-2 px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 transition"
+              aria-label={"Cart, " + itemCount + " items"} onClick={() => setCartOpen(true)}
+              className="relative flex items-center space-x-2 px-3 py-2 rounded-lg bg-blue-800 hover:bg-blue-900 border border-slate-700 transition"
             >
               <ShoppingCart className="w-5 h-5 text-amber-400" />
-              <span className="text-xs font-bold">Cart</span>
+              <span className="hidden sm:block text-xs font-bold">Cart</span>
               <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-amber-400 text-slate-950 text-[11px] font-black flex items-center justify-center">
                 {itemCount}
               </span>
@@ -207,8 +207,13 @@ export default function Navbar() {
         </div>
       </div>
 
+      <form onSubmit={handleSearchSubmit} className="flex gap-2 bg-[#1257cb] px-3 pb-3 sm:hidden">
+        <input type="search" value={searchInput} onChange={e => setSearchInput(e.target.value)}
+          aria-label="Search products" placeholder="Search products and brands" className="min-w-0 flex-1 rounded-lg px-3 py-2 text-sm"/>
+        <button aria-label="Search" className="rounded-lg bg-amber-400 px-4"><Search className="h-5 w-5"/></button>
+      </form>
       {/* Secondary Category Strip */}
-      <div className="bg-slate-800 text-slate-200 border-b border-slate-700">
+      <div className="bg-[#093a91] text-white border-b border-blue-900">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-10 flex items-center justify-between overflow-x-auto no-scrollbar">
           <div className="flex items-center space-x-1 sm:space-x-2 text-xs font-medium whitespace-nowrap">
             {QUICK_CATEGORIES.map((cat) => (

@@ -1,4 +1,6 @@
 "use client";
+import { budgetToUsd } from "@/lib/money";
+
 
 import { FormEvent, useState } from "react";
 import { Search, Sparkles } from "lucide-react";
@@ -8,11 +10,11 @@ import { SearchSummaryCard } from "./_components/SearchSummaryCard";
 import { SearchMatchCard } from "./_components/SearchMatchCard";
 
 const SAMPLE_QUERIES = [
-  "Do you have a burgundy cotton hoodie in size L under $70?",
+  "Do you have a burgundy cotton hoodie in size L under ₹5,600?",
   "Looking for 2kg chocolate whey protein isolate — check availability",
   "Search slim fit stretch denim jeans waist 34W indigo",
   "Is a digital blood pressure monitor with wide cuff available?",
-  "Do you have wireless ANC headphones in black under $200?",
+  "Do you have wireless ANC headphones in black under ₹16,000?",
   "Looking for insulated puffer jacket in size XXXL",
 ];
 
@@ -33,7 +35,7 @@ export default function SearchAgentPage() {
     try {
       const resumeThread = response?.status === "awaiting_clarification" ? threadId : null;
       const result = await api.searchAgent({
-        query: inputQuery.trim(),
+        query: budgetToUsd(inputQuery.trim()),
         thread_id: resumeThread,
       });
       setResponse(result);
@@ -74,7 +76,7 @@ export default function SearchAgentPage() {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="e.g. Do you have a burgundy hoodie in size L under $70?"
+              placeholder="e.g. Do you have a burgundy hoodie in size L under ₹5,600?"
               className="w-full pl-10 pr-4 py-3 rounded-xl bg-white text-slate-900 text-sm placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-amber-400"
             />
           </div>

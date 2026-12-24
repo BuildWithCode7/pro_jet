@@ -1,4 +1,6 @@
 "use client";
+import { inr } from "@/lib/money";
+
 
 import { FormEvent, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -81,7 +83,7 @@ export default function ProductDetailPage() {
     if (!pinInput.trim() || !product) return;
     setLocationZip(pinInput.trim());
     setPinChecked(
-      `Express delivery confirmed to ${pinInput.trim()} within ${
+      `Estimated delivery to ${pinInput.trim()} within ${
         product.delivery_days === 1 ? "24 hours" : `${product.delivery_days} business days`
       } (${product.cash_on_delivery ? "COD & Prepaid available" : "Prepaid only"}).`
     );
@@ -132,7 +134,7 @@ export default function ProductDetailPage() {
   const savings = Math.max(0, product.mrp - product.price);
   const inStock = product.stock_qty > 0;
   const saved = isWishlisted(product.id);
-  const estEmi = (product.price / 6).toFixed(2);
+  const estEmi = inr(product.price / 6);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
@@ -249,19 +251,19 @@ export default function ProductDetailPage() {
                 </span>
               )}
               <span className="text-3xl font-black text-slate-950">
-                ${product.price.toFixed(2)}
+                {inr(product.price)}
               </span>
             </div>
             {product.mrp > product.price && (
               <p className="text-xs text-slate-500">
-                List Price: <span className="line-through">${product.mrp.toFixed(2)}</span> &bull;{" "}
+                MRP: <span className="line-through">{inr(product.mrp)}</span> &bull;{" "}
                 <span className="text-emerald-700 font-semibold">
-                  Total Savings: ${savings.toFixed(2)}
+                  Total Savings: {inr(savings)}
                 </span>
               </p>
             )}
             <p className="text-xs text-slate-600">
-              No-Cost EMI starts from <strong>${estEmi}/mo</strong> (6 months)
+              Illustrative EMI <strong>{estEmi}/mo</strong> (6 months)
             </p>
           </div>
 
@@ -276,10 +278,10 @@ export default function ProductDetailPage() {
                 &bull; <strong>WELCOME10:</strong> Get 10% instant discount at checkout on all categories
               </li>
               <li>
-                &bull; <strong>SAVE50:</strong> Flat $50 off when cart subtotal is $300 or higher
+                &bull; <strong>SAVE50:</strong> Flat ₹4,000 off when cart subtotal is ₹24,000 or higher
               </li>
               <li>
-                &bull; <strong>Free Express Shipping:</strong> Automatically unlocked on orders $50+
+                &bull; <strong>Free Express Shipping:</strong> Automatically unlocked on orders ₹4,000+
               </li>
             </ul>
           </div>
@@ -337,7 +339,7 @@ export default function ProductDetailPage() {
         <div className="lg:col-span-3">
           <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 space-y-4 sticky top-28">
             <div className="space-y-1">
-              <p className="text-2xl font-black text-slate-950">${product.price.toFixed(2)}</p>
+              <p className="text-2xl font-black text-slate-950">{inr(product.price)}</p>
               <p className="text-xs text-emerald-700 font-semibold flex items-center space-x-1">
                 <Truck className="w-3.5 h-3.5" />
                 <span>
@@ -357,7 +359,7 @@ export default function ProductDetailPage() {
                 <input
                   value={pinInput}
                   onChange={(e) => setPinInput(e.target.value)}
-                  placeholder="City / ZIP"
+                  placeholder="PIN code" inputMode="numeric" required pattern="[1-9][0-9]{5}" maxLength={6} title="Enter a six-digit PIN code"
                   className="flex-1 px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-amber-400"
                 />
                 <button

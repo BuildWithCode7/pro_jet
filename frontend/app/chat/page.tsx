@@ -1,4 +1,8 @@
 "use client";
+import { budgetToUsd, localisePrices } from "@/lib/money";
+
+import { inr } from "@/lib/money";
+
 
 import { useState } from "react";
 import ResearchPapers, { type Paper } from "@/components/ResearchPapers";
@@ -22,7 +26,7 @@ interface ChatTurn {
 
 const SAMPLE_PROMPTS = [
   "Find research papers on graph neural networks",
-  "Do you have a burgundy cotton hoodie in size L under $70?",
+  "Do you have a burgundy cotton hoodie in size L under ₹5,600?",
   "Track order ORD-2026-1003",
   "Check return eligibility for order ORD-2026-1002",
   "I was charged twice on my latest invoice and need a refund.",
@@ -49,7 +53,7 @@ export default function LiveChatPortalPage() {
 
     try {
       const res = await api.supportChat({
-        message: text,
+        message: budgetToUsd(text),
         ticket_id: ticketId,
         customer_email: email,
       });
@@ -58,7 +62,7 @@ export default function LiveChatPortalPage() {
         ...prev,
         {
           role: "bot",
-          text: res.reply,
+          text: localisePrices(res.reply),
           papers: res.papers,
           citations: res.citations,
           matchedProducts: res.matched_products,
@@ -201,7 +205,7 @@ export default function LiveChatPortalPage() {
                             </Link>
                             <p className="font-mono text-[10px] text-slate-400 mt-0.5">{p.sku}</p>
                             <div className="flex items-center space-x-2 mt-1">
-                              <span className="font-black text-slate-950">${p.price.toFixed(2)}</span>
+                              <span className="font-black text-slate-950">{inr(p.price)}</span>
                               <span className={`inline-flex items-center space-x-0.5 text-[10px] font-bold ${p.stock_qty > 0 ? "text-emerald-700" : "text-red-600"}`}>
                                 <PackageCheck className="w-3 h-3" />
                                 <span>{p.stock_qty > 0 ? `${p.stock_qty} left` : "Out of Stock"}</span>
