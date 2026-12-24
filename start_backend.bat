@@ -1,5 +1,8 @@
 @echo off
 setlocal
+title ShopSphere Backend - 8000
+set "PYTHONUNBUFFERED=1"
+set "LOG_LEVEL=INFO"
 cd /d "%~dp0backend" || exit /b 1
 set "PYTHON=%LOCALAPPDATA%\ShopSphere\venv\Scripts\python.exe"
 if not exist "%PYTHON%" set "PYTHON=python"
@@ -14,4 +17,4 @@ if not errorlevel 1 (
     exit /b 0
 )
 echo Starting ShopSphere API at http://127.0.0.1:8000/docs
-"%PYTHON%" -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+"%PYTHON%" -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload --log-level info --access-log

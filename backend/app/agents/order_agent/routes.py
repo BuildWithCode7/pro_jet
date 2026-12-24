@@ -41,7 +41,7 @@ async def run_order_agent(
             resume_payload = {**body.clarifications}
             if body.confirm is not None:
                 resume_payload["confirmed"] = body.confirm
-            elif "yes" in body.query.lower() or "confirm" in body.query.lower():
+            elif body.query.strip().lower() in {"yes", "confirm", "confirm cancellation"}:
                 resume_payload["confirmed"] = True
             elif "no" in body.query.lower() or "abort" in body.query.lower():
                 resume_payload["confirmed"] = False

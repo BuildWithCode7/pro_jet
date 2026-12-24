@@ -45,6 +45,17 @@ async def _run_support_turn(
     """Execute or resume the Customer Support LangGraph workflow for a ticket turn."""
     if ticket.status == "awaiting_clarification" and ticket.thread_id:
         config = {"configurable": {"thread_id": ticket.thread_id}}
+        snapshot = await support_graph.aget_state(config)
+        if not snapshot.next:
+            # A development server restart can clear the in-memory checkpoint.
+            # Start a fresh turn without assuming authorization from the lost turn.
+            ticket.thread_id = None
+            if ticket.category == "order_tracking":
+                from app.agents.order_agent.commands import order_command
+                command = order_command(customer_message)
+                if command and command.order_number:
+                    customer_message = command.order_number
+            return await _run_support_turn(db, support_graph, user, ticket, customer_message)
         resume_payload = clarifications if clarifications else {"customer_details": customer_message}
         try:
             result = await run_graph("shopsphere-support", user, ticket.id, support_graph, Command(resume=resume_payload), config=config)

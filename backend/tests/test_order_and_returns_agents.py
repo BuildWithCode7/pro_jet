@@ -177,3 +177,45 @@ async def test_order_and_returns_agents_end_to_end(test_db, monkeypatch):
         monkeypatch.setenv("LLM_PROVIDER", "ollama")
         get_settings.cache_clear()
         monkeypatch.setattr(deps_mod, "settings", get_settings())
+
+
+async def test_widget_order_number_and_cancellation(test_db, monkeypatch):
+    from app.models.ecommerce import Order
+    from app.models.user import User
+    from app.services.ecommerce_seed import ensure_store_seeded
+
+    org = await test_db.scalar(select(User.organization_id))
+    await ensure_store_seeded(test_db, org)
+    order = await test_db.scalar(select(Order).where(Order.order_number == "ORD-2026-1004"))
+    ref = "ORD-2026-0123456789ABCDEF"
+    order.order_number = ref
+    before = order.status
+    await test_db.commit()
+
+    async def override_db():
+        yield test_db
+
+    async def no_model(*args, **kwargs):
+        pytest.fail("Explicit order commands must not depend on a model")
+
+    monkeypatch.setattr(LLMService, "generate_structured", no_model)
+    monkeypatch.setitem(app.dependency_overrides, get_db, override_db)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        ticket = None
+
+        async def send(message):
+            nonlocal ticket
+            response = await client.post("/api/v1/support/chat", json={
+                "message": message, "ticket_id": ticket, "customer_email": "widget.visitor@example.com",
+            })
+            assert response.status_code == 200, response.text
+            data = response.json()
+            ticket = data["ticket_id"]
+            return data
+
+        assert (await send(ref.lower()))["order_info"]["status"] == before
+        assert (await send("i want to cancel order"))["status"] == "awaiting_clarification"
+        assert f"confirm cancel {ref}" in (await send(ref))["reply"]
+        await test_db.refresh(order)
+        assert order.status == before
+        assert (await send(f"confirm cancel {ref}"))["order_info"]["status"] == "cancelled"

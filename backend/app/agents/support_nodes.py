@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.tracing import step
 from app.agents.order_agent.nodes import OrderNodes
+from app.agents.order_agent.commands import order_command
 from app.agents.returns_agent.nodes import ReturnsNodes
 from app.agents.search_agent.search_nodes import SearchNodes
 from app.agents.support_schemas import SupportDraft, SupportReviewResult, TicketTriage
@@ -43,6 +44,24 @@ CUSTOMER CLARIFICATIONS: {state.get('clarifications', {})}
 CUSTOMER MESSAGE:
 {state.get('customer_message', '')}
 """
+        message = state.get("customer_message", "")
+        command = order_command(message)
+        if command and command.intent == "cancel" and not command.order_number:
+            details = state.get("clarifications") or {}
+            reply = details.get("customer_details") or details.get("order_number")
+            if isinstance(reply, str):
+                followup = order_command(reply)
+                if followup and followup.order_number:
+                    message = f"cancel {followup.order_number}"
+                    command = order_command(message)
+        if command:
+            return {
+                "customer_message": message, "category": "order_tracking",
+                "priority": "low", "sentiment": "neutral", "is_order_request": True,
+                "is_product_search": False, "is_return_request": False,
+                "clarifying_questions": [command.clarifying_question] if command.needs_clarification else [],
+                "workflow_status": "triaged",
+            }
         triage = await self.llm.generate_structured(prompt, TicketTriage)
 
         clarifications = state.get("clarifications") or {}
@@ -132,8 +151,8 @@ CUSTOMER MESSAGE:
             return {
                 "order_info": None,
                 "final_reply": (
-                    f"To cancel order {parsed['order_number']}, please include 'confirm' in your message "
-                    "or use the Order Tracking & Cancellation Agent panel."
+                    f"To cancel this order, reply: confirm cancel {parsed['order_number']}. "
+                    "No changes have been made."
                 ),
                 "workflow_status": "resolved",
             }

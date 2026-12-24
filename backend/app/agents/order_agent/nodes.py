@@ -12,7 +12,8 @@ from app.agents.order_agent.order_service import (
     list_customer_orders,
     serialize_order,
 )
-from app.agents.order_agent.schemas import OrderAgentAnswer, OrderQuery
+from app.agents.order_agent.schemas import OrderQuery
+from app.agents.order_agent.commands import ASK_NUMBER, format_order_answer, order_command
 from app.llm.base import LLMService
 from app.services.observability import observability
 
@@ -34,18 +35,6 @@ CLARIFICATIONS: {clarifications_json}
 USER_QUERY:
 {user_query}
 """
-
-COMPOSE_ORDER_PROMPT = """You are the ShopSphere Order Tracking & Cancellation Agent.
-Summarize clearly what happened using ONLY the real order data below. Never invent tracking numbers, statuses, or amounts.
-
-USER_QUERY: {user_query}
-ACTION_TAKEN: {action_taken}
-ORDER_DATA:
-{order_json}
-ORDERS_LIST:
-{orders_json}
-"""
-
 
 def _extract_query(state: dict[str, Any]) -> str:
     if state.get("user_query"):
@@ -73,7 +62,14 @@ class OrderNodes:
             clarifications_json=json.dumps(clarifications),
             user_query=user_query,
         )
-        parsed = await self.llm.generate_structured(prompt, OrderQuery)
+        parsed = order_command(user_query)
+        if parsed is None:
+            parsed = await self.llm.generate_structured(prompt, OrderQuery)
+            # A model prediction alone cannot authorize cancellation.
+            parsed.confirmed = False
+        if parsed.intent == "cancel" and not parsed.order_number:
+            parsed.clarifying_question = ASK_NUMBER
+            parsed.needs_clarification = True
 
         if clarifications.get("confirmed") is True:
             parsed.confirmed = True
@@ -112,7 +108,7 @@ class OrderNodes:
 
         elif query.order_number:
             if query.intent == "cancel":
-                if clarifications.get("confirmed") is False:
+                if clarifications.get("confirmed", query.confirmed) is not True:
                     found = await find_order(self.db, org_id, query.order_number)
                     order_data = serialize_order(found) if found else None
                     action_taken = "aborted" if found else "not_found"
@@ -143,13 +139,9 @@ class OrderNodes:
     @step("compose-answer", "span")
     async def compose_answer_node(self, state: dict[str, Any]) -> dict[str, Any]:
         start = time.perf_counter()
-        prompt = COMPOSE_ORDER_PROMPT.format(
-            user_query=_extract_query(state),
-            action_taken=state.get("action_taken", "tracked"),
-            order_json=json.dumps(state.get("order"), indent=2),
-            orders_json=json.dumps((state.get("orders") or [])[:5], indent=2),
+        answer = format_order_answer(
+            state.get("action_taken"), state.get("order"), state.get("orders") or []
         )
-        answer = await self.llm.generate_structured(prompt, OrderAgentAnswer)
 
         observability.log_workflow_step(
             step="order_compose_answer",

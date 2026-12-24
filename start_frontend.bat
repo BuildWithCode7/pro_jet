@@ -1,5 +1,6 @@
 @echo off
 setlocal
+title ShopSphere Frontend - 3000
 powershell.exe -NoProfile -Command "try { $r=Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 http://127.0.0.1:3000/; if ($r.Content -match 'ShopSphere') {exit 0} } catch {}; exit 1"
 if not errorlevel 1 (
     echo ShopSphere is already running at http://127.0.0.1:3000

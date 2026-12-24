@@ -93,6 +93,7 @@ class Settings(BaseSettings):
     ALLOW_DEV_AUTO_AUTH: bool = True
 
     # Observability: structured app logs enabled; self-hosted Langfuse optional
+    SQL_ECHO: bool = False
     LOG_LEVEL: str = "INFO"
     LANGFUSE_ENABLED: bool = False
     LANGFUSE_PUBLIC_KEY: Optional[str] = None
