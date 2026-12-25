@@ -5,12 +5,16 @@ const rupees = new Intl.NumberFormat("en-IN", {
 });
 export const inr = (usd: number) => rupees.format(Math.round(usd * 100) * INR_PER_USD / 100);
 
-// Preserve API budget semantics without changing the customer's visible message.
-export const budgetToUsd = (text: string) =>
-  text.replace(/(?:₹|\bRs\.?|\bINR)\s*([\d,]+(?:\.\d+)?)/gi, (original, amount) => {
-    const value = Number(amount.replaceAll(",", ""));
-    return Number.isFinite(value) ? "$" + (value / INR_PER_USD).toFixed(2) : original;
-  });
-
 export const localisePrices = (text: string) =>
   text.replace(/\$([\d,]+(?:\.\d+)?)/g, (_, amount) => inr(Number(amount.replaceAll(",", ""))));
+
+
+// The API also returns a numbered list for text-only clients. The chat shows
+// interactive cards in its place and keeps the optional question below them.
+export function shoppingTurn(reply: string, count: number) {
+  if (!count || !reply.includes("\n1. ")) return { text: localisePrices(reply) };
+  const [list, ...after] = reply.split("\n\n");
+  const rows = list.split("\n");
+  if (rows.length !== count + 1) return { text: localisePrices(reply) };
+  return { text: rows[0], afterProducts: after.join("\n\n") };
+}

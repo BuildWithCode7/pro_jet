@@ -7,6 +7,7 @@ from langgraph.types import interrupt
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.agents.search_agent.shopping import bounds, direct_query, inr
 from app.agents.search_agent.mock_handlers import mock_parse_search_query
 from app.agents.search_agent.product_search import search_store_inventory
 from app.agents.search_agent.search_schemas import ProductSearchQuery
@@ -45,7 +46,7 @@ def _format_tool_results(results: dict[str, Any]) -> str:
         missing = f" | Missing: {', '.join(item['missing_attributes'])}" if item["missing_attributes"] else ""
         lines.append(
             f"- {item['title']} (SKU: {item['sku']}, Brand: {item['brand']}): "
-            f"${item['price']:.2f}, {item['stock_qty']} in stock [{item['availability_status']}]{missing}"
+            f"{inr(item['price'])}, {item['stock_qty']} in stock [{item['availability_status']}]{missing}"
         )
     return "\n".join(lines)
 
@@ -72,6 +73,9 @@ def make_search_catalog_tool(db: AsyncSession, organization_id: str | uuid.UUID)
             max_price=max_price if max_price is not None else fallback.max_price,
             keywords=fallback.keywords,
         )
+        search_query = direct_query(query) or search_query
+        if limits := bounds(query):
+            search_query.min_price, search_query.max_price = limits
         results = await search_store_inventory(
             db=db,
             organization_id=organization_id,
@@ -102,6 +106,9 @@ async def search_products(
         max_price=max_price if max_price is not None else fallback.max_price,
         keywords=fallback.keywords,
     )
+    search_query = direct_query(query) or search_query
+    if limits := bounds(query):
+        search_query.min_price, search_query.max_price = limits
     async with AsyncSessionLocal() as db:
         res = await db.execute(select(Organization).limit(1))
         org = res.scalar_one_or_none()

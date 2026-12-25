@@ -30,6 +30,7 @@ from app.api.schemas.ecommerce import QuoteRequest
 from app.config import get_settings
 from app.services.checkout import prepare_cart
 from app.services.inventory import cancel_purchase
+from app.services.replenishment import stock_plan
 from app.agents.order_agent.order_service import NON_CANCELLABLE_STATUSES, find_order
 from app.services.returns import evaluate_return_eligibility, request_return
 from app.services.payments import open_session, stripe_event
@@ -48,6 +49,18 @@ async def quote(payload: QuoteRequest, db: AsyncSession = Depends(get_db), user:
     await ensure_store_seeded(db, user.organization_id)
     totals, _, _ = await prepare_cart(db, user.organization_id, payload)
     return {**totals, "payment_methods": payment_methods(), "demo": get_settings().demo}
+
+
+@router.get("/inventory/replenishment")
+async def replenishment(
+    lead: int = Query(7, ge=1, le=90),
+    buffer: int = Query(3, ge=0, le=30),
+    scenario: bool = False,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_role(["approver"])),
+):
+    """Preview reorder quantities without writing stock or creating purchase orders."""
+    return await stock_plan(db, user.organization_id, lead, buffer, scenario)
 
 
 @router.get("/meta", response_model=StoreCatalogMetaOut)

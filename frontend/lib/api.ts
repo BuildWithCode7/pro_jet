@@ -383,3 +383,40 @@ export const api = {
   uploadKnowledgeSource: (formData: FormData) =>
     fetchJson("/knowledge/sources", { method: "POST", body: formData }),
 };
+
+
+export type StockPlan = {
+  scenario: boolean;
+  as_of: string;
+  window: number;
+  minimum_orders: number;
+  lead: number;
+  buffer: number;
+  rows: {
+    sku: string;
+    title: string;
+    stock: number;
+    units: number;
+    orders: number;
+    cover: number | null;
+    suggested: number | null;
+    status: "empty" | "urgent" | "watch" | "reorder" | "covered";
+  }[];
+};
+
+export function getStockPlan(lead: number, buffer: number, scenario: boolean, signal: AbortSignal) {
+  const query = new URLSearchParams({lead: String(lead), buffer: String(buffer), scenario: String(scenario)});
+  return fetchJson<StockPlan>("/store/inventory/replenishment?" + query, {signal, cache: "no-store"});
+}
+
+export function planCsv(plan: StockPlan) {
+  const quote = (value: string | number | null) => {
+    const text = String(value ?? "");
+    const safe = /^[\s]*[=+@-]/.test(text) ? "'" + text : text;
+    return '"' + safe.replaceAll('"', '""') + '"';
+  };
+  const rows = plan.rows.filter(r => r.suggested || r.status === "empty").map(r =>
+    [plan.scenario ? "Simulation" : "Store", plan.as_of, plan.lead, plan.buffer, r.sku, r.title,
+     r.stock, r.units, r.orders, r.cover, r.status, r.suggested ?? "Manual review"].map(quote).join(","));
+  return ["Source,As of,Lead days,Buffer days,SKU,Item,Stock,Units ordered,Orders,Cover days,Status,Order quantity", ...rows].join("\r\n");
+}

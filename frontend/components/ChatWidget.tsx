@@ -1,5 +1,5 @@
 "use client";
-import { budgetToUsd, localisePrices } from "@/lib/money";
+import { shoppingTurn } from "@/lib/money";
 
 import { inr } from "@/lib/money";
 
@@ -15,6 +15,7 @@ interface ChatMsg {
   role: "user" | "bot";
   text: string;
   papers?: Paper[];
+  afterProducts?: string;
   citations?: any[];
   matchedProducts?: SearchMatchProduct[];
   status?: string;
@@ -45,7 +46,7 @@ export default function ChatWidget() {
 
     try {
       const res = await api.supportChat({
-        message: budgetToUsd(userText),
+        message: userText,
         ticket_id: ticketId,
         customer_email: "widget.visitor@example.com",
       });
@@ -54,7 +55,7 @@ export default function ChatWidget() {
         ...prev,
         {
           role: "bot",
-          text: localisePrices(res.reply),
+          ...shoppingTurn(res.reply, res.matched_products?.length ?? 0),
           papers: res.papers,
           citations: res.citations,
           matchedProducts: res.matched_products,
@@ -108,7 +109,7 @@ export default function ChatWidget() {
 
                   {m.matchedProducts && m.matchedProducts.length > 0 && (
                     <div className="space-y-1.5 pt-1 border-t border-slate-100">
-                      {m.matchedProducts.slice(0, 3).map((p) => (
+                      {m.matchedProducts.map((p) => (
                         <div
                           key={p.id}
                           className="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 border border-slate-200"
@@ -147,7 +148,8 @@ export default function ChatWidget() {
                     </div>
                   )}
 
-                  {m.citations && m.citations.length > 0 && (
+                  {m.afterProducts && <p className="whitespace-pre-wrap leading-relaxed">{m.afterProducts}</p>}
+                {m.citations && m.citations.length > 0 && (
                     <div className="pt-1 border-t border-slate-100 flex flex-wrap gap-1">
                       {m.citations.map((c, i) => (
                         <span

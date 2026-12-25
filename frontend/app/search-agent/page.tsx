@@ -1,5 +1,5 @@
 "use client";
-import { budgetToUsd } from "@/lib/money";
+
 
 
 import { FormEvent, useState } from "react";
@@ -33,9 +33,9 @@ export default function SearchAgentPage() {
     setQuery(inputQuery);
 
     try {
-      const resumeThread = response?.status === "awaiting_clarification" ? threadId : null;
+      const resumeThread = threadId;
       const result = await api.searchAgent({
-        query: budgetToUsd(inputQuery.trim()),
+        query: inputQuery.trim(),
         thread_id: resumeThread,
       });
       setResponse(result);

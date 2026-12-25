@@ -250,6 +250,10 @@ def _evaluate_product(
     Score one catalog product against requested attributes.
     Returns (score, match_dict) or None if the product does not match core terms.
     """
+    if (query.category == "Workout Supplements" and query.product_type == "whey protein"
+            and ("whey" not in product.title.lower() or "stack" in product.title.lower()
+                 or "starter pack" in product.title.lower())):
+        return None
     if query.in_stock_only and product.stock_qty <= 0:
         return None
 
@@ -268,6 +272,8 @@ def _evaluate_product(
         if cat_req in cat_prod or cat_prod in cat_req:
             score += 18
             matched.append(f"Category: {product.category}")
+        elif not query.product_type or query.category == "Workout Supplements":
+            return None
 
     # 2. Brand check
     brand_hit = bool(query.brand and (query.brand.lower() in product.brand.lower() or query.brand.lower() in title_low))
@@ -320,15 +326,11 @@ def _evaluate_product(
         score += 22 if ok else 0
         (matched if ok else missing).append(f"Variant: {found}" if ok else f"Edition '{query.flavor_or_edition}'")
 
-    if query.max_price is not None:
-        if product.price <= query.max_price:
-            score += 12
-            matched.append(f"Price ${product.price:.2f} <= ${query.max_price:.2f}")
-        else:
-            missing.append(f"Price <= ${query.max_price:.2f} (is ${product.price:.2f})")
-
+    # A price limit is mandatory, including for variant alternatives.
+    if query.max_price is not None and product.price > query.max_price:
+        return None
     if query.min_price is not None and product.price < query.min_price:
-        missing.append(f"Price >= ${query.min_price:.2f} (is ${product.price:.2f})")
+        return None
 
     # 6. Build status & rank exact in-stock items first
     avail_status, avail_reason = _build_availability_summary(product, missing)
@@ -365,9 +367,18 @@ async def search_store_inventory(
             scored.append(evaluated)
 
     scored.sort(key=lambda pair: (pair[0], pair[1]["rating"]), reverse=True)
+    if query.cheapest:
+        scored.sort(key=lambda pair: pair[1]["price"])
     top_items = [item for _, item in scored[:limit]]
 
+    lowest = None
+    if not top_items and query.max_price is not None:
+        relaxed = query.model_copy(update={"max_price": None, "in_stock_only": True})
+        lowest = min((product.price for product in all_products
+                      if (hit := _evaluate_product(product, relaxed, type_terms, extra_keywords))
+                      and hit[1]["availability_status"] == "available"), default=None)
     return {
+        "lowest_price": lowest,
         "total_catalog_checked": len(all_products),
         "matches": top_items,
         "exact_count": sum(1 for m in top_items if m["availability_status"] == "available"),

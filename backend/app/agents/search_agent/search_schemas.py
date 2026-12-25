@@ -13,6 +13,7 @@ class ProductSearchQuery(BaseModel):
     min_price: float | None = None
     max_price: float | None = None
     in_stock_only: bool = False
+    cheapest: bool = False
     needs_clarification: bool = False
     clarifying_question: str | None = None
 

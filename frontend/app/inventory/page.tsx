@@ -3,6 +3,7 @@ import { inr, INR_PER_USD } from "@/lib/money";
 
 
 import { FormEvent, useEffect, useState } from "react";
+import Replenishment from "@/components/Replenishment";
 import Link from "next/link";
 import { Boxes, Plus, Save, CheckCircle2, AlertTriangle } from "lucide-react";
 import { api, Product } from "@/lib/api";
@@ -110,6 +111,8 @@ export default function InventoryPage() {
           <span>{showCreate ? "Close Form" : "Add Product Listing"}</span>
         </button>
       </div>
+
+      {!loading && <Replenishment products={products} />}
 
       {/* Summary KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

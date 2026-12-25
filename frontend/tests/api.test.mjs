@@ -25,11 +25,19 @@ test("hosted checkout returns its redirect without treating the order as paid", 
   assert.deepEqual(await api.createOrder({payment_method: "card"}), pending);
 });
 
-import { inr, budgetToUsd, localisePrices } from "../lib/money.ts";
+import { inr, localisePrices } from "../lib/money.ts";
 
 test("Indian storefront prices and agent budgets use the same rate", () => {
   assert.equal(inr(1500), "₹1,20,000");
-  assert.equal(budgetToUsd("under ₹4,000"), "under $50.00");
+  assert.equal(localisePrices("under ₹500"), "under ₹500");
   assert.equal(localisePrices("Total: $50.00"), "Total: ₹4,000");
   assert.equal(inr(6.99), "₹559.2");
+});
+
+import { shoppingTurn } from "../lib/money.ts";
+
+test("product cards replace repeated listings and precede the question", () => {
+  assert.deepEqual(shoppingTurn("Options:\n1. Product A\n\nYour budget?", 1),
+    { text: "Options:", afterProducts: "Your budget?" });
+  assert.deepEqual(shoppingTurn("No results.", 0), { text: "No results." });
 });

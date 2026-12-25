@@ -133,3 +133,71 @@ async def test_search_agent_exact_partial_oos_clarification_and_chat_routing(
         monkeypatch.setenv("LLM_PROVIDER", "ollama")
         get_settings.cache_clear()
         monkeypatch.setattr(deps_mod, "settings", get_settings())
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("gym supplement at the price of 500", (None, 6.25)),
+    ("under ₹5,000", (None, 62.5)), ("Rs. 500", (None, 6.25)),
+    ("headphones under $70", (None, 70)), ("500g creatine", None),
+    ("whey for 2kg", None), ("between 500 and 2k", (6.25, 25)),
+    ("under 500", (None, 6.25)), ("under INR 500", (None, 6.25)),
+])
+def test_indian_budget(text, expected):
+    from app.agents.search_agent.shopping import bounds
+    assert bounds(text) == expected
+
+
+async def test_chat_supplement_budget(test_db, monkeypatch):
+    async def override():
+        yield test_db
+
+    monkeypatch.setitem(app.dependency_overrides, get_db, override)
+    monkeypatch.setitem(app.dependency_overrides, get_llm_service, lambda: LLMService(provider="mock"))
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        ticket = None
+
+        async def chat(message):
+            nonlocal ticket
+            r = await client.post("/api/v1/support/chat", json={"message": message, "ticket_id": ticket})
+            assert r.status_code == 200, r.text
+            result = r.json()
+            ticket = result["ticket_id"]
+            return result
+
+        for msg in ["get me a gym supllement at the price of 500", "any"]:
+            result = await chat(msg)
+            assert result["matched_products"] == []
+            assert "₹500" in result["reply"]
+            assert result["status"] == "resolved"
+        result = await chat("under ₹4,000")
+        cards = result["matched_products"]
+        assert 1 <= len(cards) <= 3
+        for idx, item in enumerate(cards, 1):
+            assert item["category"] == "Workout Supplements"
+            assert item["price"] * 80 <= 4000
+            assert f"{idx}. {item['title']}" in result["reply"]
+        assert not (await chat("500"))["matched_products"]
+        result = await chat("yes")
+        prices = [item["price"] for item in result["matched_products"]]
+        assert prices and prices == sorted(prices)
+
+
+async def test_weight_gain_products_before_question(test_db, monkeypatch):
+    async def override():
+        yield test_db
+
+    monkeypatch.setitem(app.dependency_overrides, get_db, override)
+    monkeypatch.setitem(app.dependency_overrides, get_llm_service, lambda: LLMService(provider="mock"))
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        data = (await client.post("/api/v1/support/chat", json={
+            "message": "i want to increase weight tell me what to do"
+        })).json()
+        assert data["matched_products"] and data["reply"].endswith("?")
+        for item in data["matched_products"]:
+            assert item["stock_qty"] > 0 and "whey" in item["title"].lower()
+            assert data["reply"].index(item["title"]) < data["reply"].index("?")
+        next_turn = (await client.post("/api/v1/support/chat", json={
+            "message": "500", "ticket_id": data["ticket_id"]
+        })).json()
+        assert not next_turn["matched_products"]
+        assert "₹500" in next_turn["reply"]

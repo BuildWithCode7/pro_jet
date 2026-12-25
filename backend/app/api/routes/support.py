@@ -85,6 +85,12 @@ async def _run_support_turn(
     }
 
     try:
+        if ticket.category == "product_search" and ticket.customer_id == user.id:
+            previous = ticket.triage_metadata or {}
+            initial_state["search_parsed_query"] = previous.get("last_search") or {}
+            if (previous.get("matched_count") == 0 and initial_state["search_parsed_query"]
+                    and customer_message.strip().lower() in {"yes", "yes please", "sure", "ok"}):
+                initial_state["customer_message"] = "show the cheapest options"
         result = await run_graph("shopsphere-support", user, ticket.id, support_graph, initial_state, config=config)
     except LLMQuotaExceededError as exc:
         raise HTTPException(status_code=429, detail=str(exc)) from exc

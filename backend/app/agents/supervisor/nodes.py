@@ -10,6 +10,7 @@ from app.services.tracing import step, observation, update
 from app.agents.order_agent.nodes import OrderNodes
 from app.agents.returns_agent.nodes import ReturnsNodes
 from app.agents.search_agent.search_nodes import SearchNodes
+from app.agents.search_agent.shopping import direct_query
 from app.agents.supervisor.state import SupervisorState
 from app.agents.support_nodes import SupportNodes
 from app.llm.base import LLMService
@@ -65,6 +66,8 @@ def make_supervisor_agent(chat_model: BaseChatModel):
                 "current_task": task,
             }
 
+        if direct_query(task, state.get("last_search")):
+            return {"next_agent": "search_agent", "current_task": task}
         if parse_command(task):
             return {"next_agent": "research_agent", "current_task": task}
 
@@ -134,6 +137,7 @@ def make_search_worker(db: AsyncSession, llm: LLMService):
             "user_query": task,
             "clarifications": {},
         }
+        sub_state["parsed_query"] = state.get("last_search")
         sub_state.update(await search_nodes.parse_query_node(sub_state))
 
         if sub_state.get("clarifying_question"):
@@ -154,6 +158,7 @@ def make_search_worker(db: AsyncSession, llm: LLMService):
         return {
             "messages": [AIMessage(content=reply)],
             "active_agent": "search_agent",
+            "last_search": sub_state.get("parsed_query"),
             "matched_products": sub_state.get("matches", []),
             "final_reply": reply,
             "next_agent": "supervisor",

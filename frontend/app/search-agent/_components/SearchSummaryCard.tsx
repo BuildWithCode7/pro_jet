@@ -1,5 +1,5 @@
 "use client";
-import { localisePrices } from "@/lib/money";
+import { inr, localisePrices } from "@/lib/money";
 
 
 import { AlertCircle, CheckCircle2, Tag, XCircle } from "lucide-react";
@@ -64,7 +64,7 @@ export function SearchSummaryCard({ response }: Props) {
         </span>
       </div>
 
-      <p className="text-sm text-slate-900 leading-relaxed font-medium bg-slate-50 p-4 rounded-xl border border-slate-200">
+      <p className="whitespace-pre-line text-sm text-slate-900 leading-relaxed font-medium bg-slate-50 p-4 rounded-xl border border-slate-200">
         {localisePrices(response.reply)}
       </p>
 
@@ -79,7 +79,7 @@ export function SearchSummaryCard({ response }: Props) {
               <span key={key} className="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-xs text-slate-800">
                 <strong className="text-slate-500 uppercase text-[10px] mr-1">{key}:</strong>
                 <span className="font-semibold">
-                  {Array.isArray(val) ? val.join(", ") : String(val)}
+                  {key.endsWith("_price") ? inr(Number(val)) : Array.isArray(val) ? val.join(", ") : String(val)}
                 </span>
               </span>
             ))}

@@ -1,5 +1,5 @@
 "use client";
-import { budgetToUsd, localisePrices } from "@/lib/money";
+import { shoppingTurn } from "@/lib/money";
 
 import { inr } from "@/lib/money";
 
@@ -15,6 +15,7 @@ interface ChatTurn {
   role: "customer" | "bot";
   text: string;
   papers?: Paper[];
+  afterProducts?: string;
   citations?: any[];
   matchedProducts?: SearchMatchProduct[];
   parsedFilters?: Record<string, any>;
@@ -53,7 +54,7 @@ export default function LiveChatPortalPage() {
 
     try {
       const res = await api.supportChat({
-        message: budgetToUsd(text),
+        message: text,
         ticket_id: ticketId,
         customer_email: email,
       });
@@ -62,7 +63,7 @@ export default function LiveChatPortalPage() {
         ...prev,
         {
           role: "bot",
-          text: localisePrices(res.reply),
+          ...shoppingTurn(res.reply, res.matched_products?.length ?? 0),
           papers: res.papers,
           citations: res.citations,
           matchedProducts: res.matched_products,
@@ -190,7 +191,7 @@ export default function LiveChatPortalPage() {
                 {/* Live Product Cards from Search Agent */}
                 {turn.matchedProducts && turn.matchedProducts.length > 0 && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-slate-100">
-                    {turn.matchedProducts.slice(0, 4).map((p) => (
+                    {turn.matchedProducts.map((p) => (
                       <div
                         key={p.id}
                         className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-between space-y-2 text-xs"
@@ -227,6 +228,7 @@ export default function LiveChatPortalPage() {
                   </div>
                 )}
 
+                {turn.afterProducts && <p className="whitespace-pre-wrap leading-relaxed">{turn.afterProducts}</p>}
                 {turn.citations && turn.citations.length > 0 && (
                   <div className="pt-2 border-t border-slate-100 space-y-1">
                     <div className="text-[10px] font-bold uppercase text-slate-400">

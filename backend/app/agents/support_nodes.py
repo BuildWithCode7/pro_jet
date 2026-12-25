@@ -7,6 +7,7 @@ from app.agents.order_agent.nodes import OrderNodes
 from app.agents.order_agent.commands import order_command
 from app.agents.returns_agent.nodes import ReturnsNodes
 from app.agents.search_agent.search_nodes import SearchNodes
+from app.agents.search_agent.shopping import direct_query
 from app.agents.support_schemas import SupportDraft, SupportReviewResult, TicketTriage
 from app.config import get_settings
 from app.llm.base import LLMService
@@ -45,6 +46,11 @@ CUSTOMER MESSAGE:
 {state.get('customer_message', '')}
 """
         message = state.get("customer_message", "")
+        previous = state.get("search_parsed_query")
+        if direct_query(message, previous):
+            return {"category": "product_search", "priority": "low", "sentiment": "neutral",
+                    "is_product_search": True, "is_order_request": False, "is_return_request": False,
+                    "clarifying_questions": [], "workflow_status": "triaged"}
         command = order_command(message)
         if command and command.intent == "cancel" and not command.order_number:
             details = state.get("clarifications") or {}
@@ -65,7 +71,7 @@ CUSTOMER MESSAGE:
         triage = await self.llm.generate_structured(prompt, TicketTriage)
 
         clarifications = state.get("clarifications") or {}
-        questions = [] if clarifications else (triage.clarifying_questions if triage.needs_clarification else [])
+        questions = [] if clarifications or triage.is_product_search else (triage.clarifying_questions if triage.needs_clarification else [])
 
         observability.log_workflow_step(
             step="support_triage",
@@ -104,6 +110,8 @@ CUSTOMER MESSAGE:
             "user_query": state.get("customer_message", ""),
             "clarifications": state.get("clarifications") or {},
         }
+        sub_state["parsed_query"] = state.get("search_parsed_query")
+        sub_state["result_limit"] = 3
         parsed = await search_nodes.parse_query_node(sub_state)
         sub_state.update(parsed)
 

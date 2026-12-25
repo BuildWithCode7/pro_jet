@@ -17,6 +17,7 @@ class SearchState(MessagesState, total=False):
     parsed_query: dict[str, Any]
     clarifying_question: str | None
 
+    lowest_price: float | None
     total_catalog_checked: int
     matches: list[dict[str, Any]]
     exact_count: int

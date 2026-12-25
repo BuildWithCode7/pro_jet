@@ -91,6 +91,7 @@ def build_support_graph(
             ticket.triage_metadata = {
                 **(state.get("triage") or {}),
                 "matched_count": len(res_state.get("matched_products", [])),
+                "last_search": res_state.get("search_parsed_query", {}),
             }
 
         await nodes.db.commit()

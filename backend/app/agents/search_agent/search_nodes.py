@@ -7,7 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.tracing import step
 from app.agents.search_agent.product_search import search_store_inventory
-from app.agents.search_agent.search_schemas import ProductSearchQuery, SearchAgentAnswer
+from app.agents.search_agent.search_schemas import ProductSearchQuery
+from app.agents.search_agent.shopping import bounds, describe, direct_query
 from app.llm.base import LLMService
 from app.services.observability import observability
 
@@ -34,36 +35,6 @@ CLARIFICATIONS: {clarifications_json}
 USER_QUERY:
 {user_query}
 """
-
-COMPOSE_PROMPT_TEMPLATE = """You are the ShopSphere Product Search & Availability Agent.
-Respond directly to the customer stating clearly whether the requested product (including size, color, flavor, edition, type, and budget) is available, partially available (e.g., different size/color in stock), or out of stock.
-
-Rules:
-1. Rely ONLY on LIVE_INVENTORY_MATCHES below. NEVER invent stock quantities, prices, sizes, colors, or products.
-2. Explicitly state the exact `stock_qty` units available, sale `price`, matching variants (sizes/colors/flavors), delivery timeframe, and SKU for top matches.
-3. If an item only matches partially (e.g., requested size or color is missing), explain clearly what IS available in stock instead.
-4. Keep the answer concise, helpful, and shopper-friendly.
-
-USER_QUERY: {user_query}
-EXTRACTED_FILTERS: {parsed_query_json}
-EXACT_MATCH_COUNT: {exact_count}
-PARTIAL_MATCH_COUNT: {partial_count}
-OUT_OF_STOCK_COUNT: {out_of_stock_count}
-LIVE_INVENTORY_MATCHES:
-{matches_json}
-"""
-
-
-def _compact_match(match: dict[str, Any]) -> dict[str, Any]:
-    """Select only the inventory fields needed for composing the natural-language answer."""
-    keys = (
-        "title", "brand", "sku", "category", "price", "mrp", "discount_percent",
-        "stock_qty", "availability_status", "availability_reason",
-        "matched_attributes", "missing_attributes", "variants",
-        "delivery_days", "warranty_months", "return_window_days",
-    )
-    return {k: match[k] for k in keys if k in match}
-
 
 def _resolve_verdict(state: dict[str, Any], llm_verdict: str) -> str:
     """Keep verdict strictly aligned with verified DB counts so LLM cannot hallucinate availability."""
@@ -103,11 +74,25 @@ class SearchNodes:
         clarifications = state.get("clarifications") or {}
         user_query = _extract_user_query(state)
 
+        extra = clarifications.get("customer_details")
+        if isinstance(extra, str):
+            user_query = f"{user_query} {extra}"
         prompt = PARSE_PROMPT_TEMPLATE.format(
             clarifications_json=json.dumps(clarifications),
             user_query=user_query,
         )
-        parsed = await self.llm.generate_structured(prompt, ProductSearchQuery)
+        if (state.get("availability_verdict") == "not_found" and state.get("lowest_price") is not None
+                and user_query.strip().lower() in {"yes", "yes please", "ok", "sure"}):
+            user_query = "show the cheapest options"
+        parsed = direct_query(user_query, state.get("parsed_query"))
+        if parsed is None:
+            parsed = await self.llm.generate_structured(prompt, ProductSearchQuery)
+            limits = bounds(user_query)
+            if limits is not None:
+                parsed.min_price, parsed.max_price = limits
+            if parsed.product_type or parsed.category:
+                parsed.needs_clarification = False
+                parsed.clarifying_question = None
 
         # Only trigger a clarifying question on the first pass when no clarifications exist yet
         clar_q = None if clarifications else (parsed.clarifying_question if parsed.needs_clarification else None)
@@ -139,7 +124,7 @@ class SearchNodes:
             db=self.db,
             organization_id=state["organization_id"],
             query=query_obj,
-            limit=8,
+            limit=state.get("result_limit", 8),
         )
 
         observability.log_workflow_step(
@@ -153,6 +138,7 @@ class SearchNodes:
             },
         )
         return {
+            "lowest_price": results.get("lowest_price"),
             "total_catalog_checked": results["total_catalog_checked"],
             "matches": results["matches"],
             "exact_count": results["exact_count"],
@@ -166,16 +152,9 @@ class SearchNodes:
         """Compose a factual availability response grounded in live DB stock & variants."""
         start = time.perf_counter()
         matches = state.get("matches", [])
-        prompt = COMPOSE_PROMPT_TEMPLATE.format(
-            user_query=_extract_user_query(state),
-            parsed_query_json=json.dumps(state.get("parsed_query", {})),
-            exact_count=state.get("exact_count", 0),
-            partial_count=state.get("partial_count", 0),
-            out_of_stock_count=state.get("out_of_stock_count", 0),
-            matches_json=json.dumps([_compact_match(m) for m in matches[:5]], indent=2),
-        )
-        answer = await self.llm.generate_structured(prompt, SearchAgentAnswer)
-        verdict = _resolve_verdict(state, answer.availability_verdict)
+        reply, suggestions = describe(ProductSearchQuery(**state["parsed_query"]), matches,
+                                      state.get("lowest_price"), _extract_user_query(state))
+        verdict = _resolve_verdict(state, "not_found")
 
         observability.log_workflow_step(
             step="search_compose_answer",
@@ -184,9 +163,9 @@ class SearchNodes:
             metadata={"verdict": verdict, "returned_matches": len(matches)},
         )
         return {
-            "messages": [AIMessage(content=answer.summary_reply)],
+            "messages": [AIMessage(content=reply)],
             "availability_verdict": verdict,
-            "final_reply": answer.summary_reply,
-            "follow_up_suggestions": answer.follow_up_suggestions,
+            "final_reply": reply,
+            "follow_up_suggestions": suggestions,
             "workflow_status": "resolved",
         }

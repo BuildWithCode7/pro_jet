@@ -12,6 +12,7 @@ class SupervisorState(MessagesState, total=False):
     next_agent: str
     current_task: str
     active_agent: str
+    last_search: dict[str, Any]
     matched_products: list[dict[str, Any]]
     order_data: dict[str, Any] | None
     orders_list: list[dict[str, Any]]
