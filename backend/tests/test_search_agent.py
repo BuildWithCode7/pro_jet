@@ -201,3 +201,53 @@ async def test_weight_gain_products_before_question(test_db, monkeypatch):
         })).json()
         assert not next_turn["matched_products"]
         assert "₹500" in next_turn["reply"]
+
+
+async def test_chat_fast_paths_without_provider(test_db, monkeypatch):
+    async def override():
+        yield test_db
+
+    monkeypatch.setitem(app.dependency_overrides, get_db, override)
+    monkeypatch.setitem(app.dependency_overrides, get_llm_service, lambda: object())
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        for message, category in [("Hi!", "greeting"), ("Show me a blue shirt under Rs 5000", "product_search")]:
+            response = await client.post("/api/v1/support/chat", json={"message": message})
+            assert response.status_code == 200, response.text
+            data = response.json()
+            assert data["category"] == category and data["reply"]
+            if category == "product_search":
+                assert data["matched_products"]
+                assert all(p["price"] * 80 <= 5000 for p in data["matched_products"])
+
+
+def test_catalog_fast_path_respects_constraints():
+    from app.agents.search_agent.shopping import direct_query
+
+    q = direct_query("Find me black hoodies size XL under ₹5,000")
+    assert (q.product_type, q.color, q.size, q.max_price) == ("hoodie", "black", "XL", 62.5)
+    for message in ["return my shirt", "cancel my laptop order", "blue shirt without buttons",
+                    "I want a refund for headphones", "phone under 5000 with 5G"]:
+        assert direct_query(message) is None
+
+
+async def test_gemini_loads_once_on_demand(monkeypatch):
+    import asyncio
+    from app.llm.base import GeminiFreeLLMProvider
+
+    created = []
+    provider = GeminiFreeLLMProvider("test", "test-key")
+    monkeypatch.setattr(provider, "_build_client", lambda: created.append(object()) or created[-1])
+    assert provider._client is None
+    first, second = await asyncio.gather(provider._get_client(), provider._get_client())
+    assert len(created) == 1 and first is second
+
+
+async def test_semantic_search_reuses_triage_filters():
+    from app.agents.search_agent.search_nodes import SearchNodes
+
+    result = await SearchNodes(db=None, llm=object()).parse_query_node({
+        "user_query": "Suggest a shirt for an office party under Rs 5000",
+        "triage_filters": {"product_type": "shirt", "max_price": 5000},
+    })
+    assert result["parsed_query"]["product_type"] == "shirt"
+    assert result["parsed_query"]["max_price"] == 62.5

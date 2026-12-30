@@ -1,5 +1,7 @@
 from pydantic import BaseModel, Field
 
+from app.agents.search_agent.search_schemas import ProductSearchQuery
+
 
 class Claim(BaseModel):
     claim_id: str
@@ -14,6 +16,7 @@ class TicketTriage(BaseModel):
     sentiment: str = "neutral" # positive, neutral, frustrated
     summary: str = ""
     is_product_search: bool = False
+    product_filters: ProductSearchQuery | None = None
     is_order_request: bool = False
     is_return_request: bool = False
     needs_clarification: bool = False

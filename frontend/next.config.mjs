@@ -1,6 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Multi-step chat can exceed the default 30-second proxy idle timeout.
+  experimental: { proxyTimeout: 180_000 },
   async rewrites() {
     return [
       {

@@ -1,9 +1,10 @@
 import uuid
+from threading import Lock
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
 import httpx
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
 from langgraph.checkpoint.memory import MemorySaver
@@ -205,8 +206,20 @@ def get_ingestion_service(
     return IngestionService(storage_service=storage, embedder_func=embedder)
 
 
-def get_llm_service() -> LLMService:
-    return LLMService()
+_client_lock = Lock()
+
+
+def get_llm_service(request: Request) -> LLMService:
+    settings = get_settings()
+    if settings.LLM_PROVIDER.lower() != "gemini":
+        return LLMService()
+    # Reuse the stateless SDK transport. Graphs, tickets and DB sessions stay request-scoped.
+    state = request.app.state
+    with _client_lock:
+        if getattr(state, "gemini_settings", None) is not settings:
+            state.gemini_service = LLMService()
+            state.gemini_settings = settings
+        return state.gemini_service
 
 
 def get_support_graph(

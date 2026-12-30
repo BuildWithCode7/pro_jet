@@ -1,3 +1,4 @@
+import asyncio
 import json
 import re
 import time
@@ -327,6 +328,18 @@ class GeminiFreeLLMProvider(BaseLLMProvider):
                 "GEMINI_API_KEY is required when LLM_PROVIDER=gemini. "
                 "Set GEMINI_API_KEY or switch to local Ollama (LLM_PROVIDER=ollama)."
             )
+        self._api_key = api_key
+        self._client = None
+        self._init_lock = asyncio.Lock()
+
+    async def _get_client(self):
+        # Local chat routes never need to load the SDK or open an HTTP transport.
+        async with self._init_lock:
+            if self._client is None:
+                self._client = await asyncio.to_thread(self._build_client)
+            return self._client
+
+    def _build_client(self):
         try:
             from langchain_google_genai import ChatGoogleGenerativeAI
         except ImportError as exc:
@@ -334,14 +347,15 @@ class GeminiFreeLLMProvider(BaseLLMProvider):
                 "langchain-google-genai is not installed. Install it or use LLM_PROVIDER=ollama."
             ) from exc
 
-        self.client = ChatGoogleGenerativeAI(
+        return ChatGoogleGenerativeAI(
             model=self.model,
-            google_api_key=api_key,
+            google_api_key=self._api_key,
         )
 
     async def generate_structured(self, prompt: str, schema: Type[T]) -> LLMResult[T]:
         try:
-            structured_llm = self.client.with_structured_output(schema)
+            client = await self._get_client()
+            structured_llm = client.with_structured_output(schema)
             result, counts = await _structured_with_usage(structured_llm, prompt)
             if isinstance(result, schema):
                 return LLMResult(value=result, **counts)
@@ -359,7 +373,8 @@ class GeminiFreeLLMProvider(BaseLLMProvider):
 
     async def generate_text(self, prompt: str) -> LLMResult[str]:
         try:
-            res = await self.client.ainvoke(prompt)
+            client = await self._get_client()
+            res = await client.ainvoke(prompt)
             in_tok, out_tok = _extract_token_counts(getattr(res, "usage_metadata", None))
             return LLMResult(value=str(res.content), input_tokens=in_tok, output_tokens=out_tok)
         except Exception as exc:

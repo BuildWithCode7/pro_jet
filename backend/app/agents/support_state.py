@@ -12,6 +12,7 @@ class SupportState(TypedDict, total=False):
     channel: str
 
     # Customer Input
+    new_chat: bool
     customer_message: str
     conversation_history: list[dict[str, str]]
     clarifications: dict[str, Any]

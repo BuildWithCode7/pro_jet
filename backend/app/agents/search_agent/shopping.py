@@ -61,6 +61,39 @@ EXCLUDE = re.compile(
     r"vegan|lactose|dairy.free|without|order|cancel|refund|return|exchange|pain|side effects?)\b", re.I)
 
 
+# Only accept complete, unambiguous catalog requests. Unrecognized constraints
+# must go through the semantic parser rather than being silently discarded.
+CATALOG_REQUEST = re.compile(
+    r"^(?:please )?(?:(?:show|find|get|suggest|recommend)(?: me)?|i (?:need|want)(?: to buy)?|"
+    r"looking for|search for|do you have)\s+", re.I)
+ITEM = re.compile(
+    r"(?:(?:a|an|some|any|the) )?(?:(?P<cheap>cheapest) )?"
+    r"(?:(?P<color>blue|black|white|red|grey|gray|green|pink|navy|brown|purple|yellow) )?"
+    r"(?P<item>shirts?|t-shirts?|hoodies?|jeans|pants|trousers|jackets?|shoes|sneakers|"
+    r"bags?|backpacks?|headphones|earbuds|smartwatches|smartwatch|phones?|mobiles?|"
+    r"laptops?|keyboards?|monitors?|whey protein|protein powder|creatine|pre-workout)"
+    r"(?: (?:in )?size (?P<size>xxl|xl|[sml]|\d{2}w))?", re.I)
+
+
+def catalog_request(text):
+    body = " ".join(text.lower().rstrip("?! .").split())
+    body = CATALOG_REQUEST.sub("", body, count=1)
+    budget = BUDGET.search(body)
+    if budget and budget.end() == len(body):
+        body = body[:budget.start()].strip()
+    match = ITEM.fullmatch(body)
+    if not match:
+        return None
+    item = match["item"]
+    if item == "smartwatches":
+        item = "smartwatch"
+    elif item not in {"jeans", "pants", "trousers", "shoes", "sneakers", "headphones", "earbuds"}:
+        item = item.removesuffix("s")
+    return ProductSearchQuery(product_type=item, color=match["color"],
+                              size=match["size"].upper() if match["size"] else None,
+                              cheapest=bool(match["cheap"]))
+
+
 def direct_query(text, previous=None):
     text = text.strip()
     limits = bounds(text)
@@ -81,7 +114,9 @@ def direct_query(text, previous=None):
     ):
         query = ProductSearchQuery(category="Workout Supplements", in_stock_only=True)
     else:
-        return None
+        query = catalog_request(text)
+        if query is None:
+            return None
     if limits:
         query.min_price, query.max_price = limits
     return query

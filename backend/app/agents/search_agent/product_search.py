@@ -287,6 +287,9 @@ def _evaluate_product(
     # 3. Core product type check
     type_hit = False
     for term in type_terms:
+        # ANC is a feature acronym, not the substring in "performance".
+        if term == "anc" and not _has_whole_word(term, searchable):
+            continue
         if term in subcat_low or term in title_low:
             score += 40
             type_hit = True

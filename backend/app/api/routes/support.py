@@ -65,12 +65,14 @@ async def _run_support_turn(
             raise HTTPException(status_code=503, detail=str(exc)) from exc
         return result
 
+    new_chat = not ticket.thread_id and ticket.channel == "chat_widget" and not clarifications and ticket.status == "open"
     thread_id = f"support_{ticket.id}_{uuid.uuid4().hex[:8]}"
     ticket.thread_id = thread_id
     await db.commit()
 
     config = {"configurable": {"thread_id": thread_id}}
     initial_state = {
+        "new_chat": new_chat,
         "organization_id": str(user.organization_id),
         "user_id": str(user.id),
         "ticket_id": str(ticket.id),

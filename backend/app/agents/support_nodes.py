@@ -37,6 +37,7 @@ Rules:
 - Set is_return_request=true if the user asks about returning a delivered item, return policy/window, refund eligibility on an order, or replacement/exchange (NOT billing/invoice double charges).
 - Set is_order_request=true if the user wants to track an order (ORD-...), list orders, check delivery status, or cancel an undelivered order.
 - Set is_product_search=true if the user wants to search, find, browse, or check availability/stock/size/color/price/specs for store products (e.g. clothes, hoodies, jeans, shoes, electronics, medical monitors, workout supplements).
+- For product searches also populate product_filters with the specific product_type (e.g. shirt, laptop), requested brand, color, size, flavor_or_edition and explicit stock preferences. Use only stated filters, no inferred price. Leave unrelated fields empty. For other intents omit product_filters.
 - Set escalation_required=true for billing/invoice disputes, security incidents, account deletions, urgent issues, or explicit requests for a human agent (NOT for product search, order tracking, or return policy lookups).
 - Set needs_clarification=true with short clarifying_questions ONLY when critical context (like feature name, order ID, or error message) is missing.
 
@@ -111,6 +112,7 @@ CUSTOMER MESSAGE:
             "clarifications": state.get("clarifications") or {},
         }
         sub_state["parsed_query"] = state.get("search_parsed_query")
+        sub_state["triage_filters"] = (state.get("triage") or {}).get("product_filters")
         sub_state["result_limit"] = 3
         parsed = await search_nodes.parse_query_node(sub_state)
         sub_state.update(parsed)

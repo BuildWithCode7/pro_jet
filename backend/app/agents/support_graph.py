@@ -1,3 +1,4 @@
+import re
 import uuid
 from datetime import datetime, timezone
 from typing import Any
@@ -109,13 +110,14 @@ def build_support_graph(
             "workflow_status": "resolved",
         }
 
-    async def _run_order_or_return_delegate(state: SupportState, mode: str) -> dict[str, Any]:
-        """Run Order or Returns agent, save bot_sent message, update ticket, and record audit."""
-        res_state = (
-            await nodes.order_support_node(state)
-            if mode == "order_tracking"
-            else await nodes.returns_support_node(state)
-        )
+    async def _run_delegate(state: SupportState, mode: str) -> dict[str, Any]:
+        """Persist and audit direct answers using the same ticket lifecycle."""
+        if mode == "greeting":
+            res_state = {"final_reply": "Hi! I can help you find products, track orders or start a return. What do you need?"}
+        elif mode == "order_tracking":
+            res_state = await nodes.order_support_node(state)
+        else:
+            res_state = await nodes.returns_support_node(state)
         org_uuid = uuid.UUID(str(state["organization_id"]))
         ticket_uuid = uuid.UUID(str(state["ticket_id"]))
         reply_text = res_state.get("final_reply", "")
@@ -155,10 +157,10 @@ def build_support_graph(
         return {**res_state, "reply_hash": r_hash, "workflow_status": "resolved"}
 
     async def order_lookup(state: SupportState) -> dict[str, Any]:
-        return await _run_order_or_return_delegate(state, "order_tracking")
+        return await _run_delegate(state, "order_tracking")
 
     async def returns_lookup(state: SupportState) -> dict[str, Any]:
-        return await _run_order_or_return_delegate(state, "returns_refund")
+        return await _run_delegate(state, "returns_refund")
 
     async def retrieve_kb(state: SupportState) -> dict[str, Any]:
         return await nodes.retrieve_kb_node(state)
@@ -348,7 +350,20 @@ def build_support_graph(
     builder.add_node("send_reply", send_reply)
     builder.add_node("escalated_unresolved", escalated_unresolved)
 
-    builder.add_edge(START, "triage")
+    async def greeting(state: SupportState):
+        return await _run_delegate(state, "greeting")
+
+    def first_step(state: SupportState):
+        if state.get("new_chat") and re.fullmatch(
+            r"(?:hi|hello|hey|namaste|good (?:morning|evening|afternoon))(?: there)?[!?. ]*",
+            state["customer_message"].strip(), re.I,
+        ):
+            return "greeting"
+        return "triage"
+
+    builder.add_node("greeting", greeting)
+    builder.add_conditional_edges(START, first_step, ["greeting", "triage"])
+    builder.add_edge("greeting", END)
     builder.add_conditional_edges(
         "triage",
         route_after_triage,

@@ -86,7 +86,11 @@ class SearchNodes:
             user_query = "show the cheapest options"
         parsed = direct_query(user_query, state.get("parsed_query"))
         if parsed is None:
-            parsed = await self.llm.generate_structured(prompt, ProductSearchQuery)
+            filters = state.get("triage_filters")
+            if filters and (filters.get("product_type") or filters.get("category")):
+                parsed = ProductSearchQuery.model_validate(filters)
+            else:
+                parsed = await self.llm.generate_structured(prompt, ProductSearchQuery)
             limits = bounds(user_query)
             if limits is not None:
                 parsed.min_price, parsed.max_price = limits
