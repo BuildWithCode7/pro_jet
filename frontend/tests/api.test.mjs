@@ -41,3 +41,36 @@ test("product cards replace repeated listings and precede the question", () => {
     { text: "Options:", afterProducts: "Your budget?" });
   assert.deepEqual(shoppingTurn("No results.", 0), { text: "No results." });
 });
+
+test("trial room sends jeans first and uses their result for the shirt", async t => {
+  const { tryOn } = await import("../lib/tryOn.ts");
+  const host = "https://fashn-ai-fashn-vton-1-5.hf.space";
+  const image = new Blob(["photo"], {type: "image/jpeg"});
+  globalThis.createImageBitmap = async () => ({width: 40, height: 70, close() {}});
+  globalThis.document = {createElement: () => ({
+    getContext: () => ({drawImage() {}}), toBlob: cb => cb(image)
+  })};
+  t.after(() => {delete globalThis.createImageBitmap; delete globalThis.document;});
+  let uploads = 0;
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(options.credentials, "omit");
+    if (url.startsWith("/products/")) return new Response(image);
+    assert.equal(new URL(url).origin, host);
+    if (url.endsWith("/upload")) return Response.json(["file" + ++uploads]);
+    if (url.endsWith("/call/try_on")) {
+      const {data} = JSON.parse(options.body);
+      calls.push([data[0].path, data[1].path, data[2], data[3]]);
+      return Response.json({event_id: "job"});
+    }
+    if (url.endsWith("/job")) return new Response(
+      'event: heartbeat\ndata: null\n\nevent: complete\ndata: [{"url":"' + host + '/preview"}]\n\n');
+    assert.equal(url, host + "/preview");
+    return new Response(image);
+  });
+  const result = await tryOn(image, ["/products/jeans.jpg", "/products/shirt.jpg"],
+    () => {}, new AbortController().signal);
+  URL.revokeObjectURL(result);
+  assert.deepEqual(calls, [["file1", "file2", "bottoms", "flat-lay"],
+                           ["file3", "file4", "tops", "flat-lay"]]);
+});

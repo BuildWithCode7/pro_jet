@@ -216,6 +216,7 @@ export default function Navbar() {
       <div className="bg-[#093a91] text-white border-b border-blue-900">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-10 flex items-center justify-between overflow-x-auto no-scrollbar">
           <div className="flex items-center space-x-1 sm:space-x-2 text-xs font-medium whitespace-nowrap">
+            <Link href="/fashion-studio" className="px-2 py-1 text-amber-300 font-bold">Virtual Trial Room</Link>
             {QUICK_CATEGORIES.map((cat) => (
               <Link
                 key={cat}

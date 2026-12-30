@@ -93,6 +93,7 @@ export default function LiveChatPortalPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">ShopSphere AI Chat Concierge</h1>
+          <Link href="/fashion-studio" className="font-semibold text-blue-700">Build an outfit and try it on →</Link>
           <p className="text-sm text-slate-500 mt-1">
             Routes product inquiries to the live Search Agent &amp; routes policy/billing support through governed LangGraph agents.
           </p>

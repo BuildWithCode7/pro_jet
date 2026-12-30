@@ -91,6 +91,27 @@ async def get_catalog_meta(
     )
 
 
+@router.get("/outfits", response_model=list[list[ProductOut]])
+async def outfits(
+    prompt: str = Query("", max_length=300),
+    size: str = Query("", max_length=12),
+    waist: str = Query("", max_length=12),
+    keep: str = Query("", max_length=150),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    from app.agents.stylist import stylist
+
+    await ensure_store_seeded(db, current_user.organization_id)
+    rows = await db.scalars(select(Product).where(
+        Product.organization_id == current_user.organization_id,
+        Product.category == "Fashion & Apparel", Product.stock_qty > 0,
+    ))
+    result = await stylist.ainvoke(dict(products=list(rows), prompt=prompt,
+                                       size=size, waist=waist, keep=keep))
+    return result["looks"]
+
+
 @router.get("/products", response_model=list[ProductOut])
 async def list_products(
     q: str | None = Query(None),

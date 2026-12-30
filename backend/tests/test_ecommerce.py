@@ -34,6 +34,30 @@ async def test_ecommerce_catalog_checkout_tracking_and_returns(test_db, monkeypa
                 "Workout Supplements",
             }.issubset(category_names)
 
+            outfits = "/api/v1/store/outfits"
+            response = await client.get(outfits, params={
+                "prompt": "office shirt under ₹9,000", "size": "M", "waist": "32W",
+            })
+            assert response.status_code == 200, response.text
+            looks = response.json()
+            assert len(looks) == 3
+            for top, bottom in looks:
+                assert top["subcategory"] == "Shirts"
+                assert bottom["subcategory"] == "Jeans & Bottoms"
+                assert top["stock_qty"] and bottom["stock_qty"]
+                assert "M" in top["variants"][0]["options"]
+                assert "32W" in bottom["variants"][0]["options"]
+                assert (top["price"] + bottom["price"]) * 80 <= 9000
+            for params in [{"prompt": "under 500"}, {"waist": "55W"}, {"keep": "unknown"}]:
+                assert (await client.get(outfits, params=params)).json() == []
+            specific = (await client.get(outfits, params={"prompt": "blue shirt with black jeans"})).json()
+            assert len(specific) == 1
+            assert specific[0][0]["slug"] == "threadcraft-oxford-button-shirt"
+            assert specific[0][1]["slug"] == "denimforge-jeans-charcoal"
+            locked = looks[0][1]["slug"]
+            swaps = (await client.get(outfits, params={"keep": locked, "prompt": "hoodie"})).json()
+            assert swaps and all(b["slug"] == locked and "Hoodie" in t["subcategory"] for t, b in swaps)
+
             # 2. Search, filter, and sort products + verify real AI .jpg images & stock present
             search_res = await client.get(
                 "/api/v1/store/products",
