@@ -30,8 +30,7 @@ TYPE_SYNONYMS: dict[str, list[str]] = {
     "tee": ["t-shirt", "tee"],
     "jeans": ["jeans", "denim"],
     "pant": ["jeans", "denim"],
-    "pants": ["jeans", "denim"],
-    "trousers": ["jeans", "denim"],
+    "pants": ["jeans", "denim", "trousers"],
     "hoodie": ["hoodie", "sweatshirt", "fleece"],
     "jacket": ["jacket", "puffer", "outerwear"],
     "coat": ["jacket", "puffer"],
@@ -65,6 +64,12 @@ TYPE_SYNONYMS: dict[str, list[str]] = {
     "monitor": ["monitor", "oled", "4k"],
     "coffee": ["espresso", "coffee"],
     "espresso": ["espresso", "coffee"],
+    "couch": ["sofa"],
+    "sofa": ["sofa", "loveseat"],
+    "desk": ["study table", "desks"],
+    "bookshelf": ["bookshelves", "bookcase"],
+    "bed": ["beds", "bed frame"],
+    "trousers": ["pants", "jeans", "denim"],
     "purifier": ["purifier", "hepa"],
 }
 
@@ -287,6 +292,10 @@ def _evaluate_product(
     # 3. Core product type check
     type_hit = False
     for term in type_terms:
+        if term == "bed" and "bed" not in title_low.split():
+            continue
+        if term == "shirt" and "t-shirt" in title_low:
+            continue
         # ANC is a feature acronym, not the substring in "performance".
         if term == "anc" and not _has_whole_word(term, searchable):
             continue

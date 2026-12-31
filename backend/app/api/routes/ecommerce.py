@@ -130,16 +130,11 @@ async def list_products(
 
     stmt = select(Product).where(Product.organization_id == current_user.organization_id)
     if q and q.strip():
-        pattern = f"%{q.strip()}%"
-        stmt = stmt.where(
-            or_(
-                Product.title.ilike(pattern),
-                Product.brand.ilike(pattern),
-                Product.category.ilike(pattern),
-                Product.subcategory.ilike(pattern),
-                Product.description.ilike(pattern),
-            )
-        )
+        # Match colour, material and product words even when separated in the title.
+        fields = (Product.title, Product.brand, Product.category, Product.subcategory,
+                  Product.description, Product.sku)
+        for word in q.strip().split(maxsplit=11):
+            stmt = stmt.where(or_(*(column.icontains(word, autoescape=True) for column in fields)))
     if category and category != "All":
         stmt = stmt.where(Product.category == category)
     if brand and brand != "All":

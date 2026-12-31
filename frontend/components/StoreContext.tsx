@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState } from "react";
-import type { Product } from "@/lib/api";
+import { api, type Product } from "@/lib/api";
 
 export interface CartItem {
   key: string;
@@ -54,7 +54,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     try {
       const saved = localStorage.getItem(CART_STORAGE_KEY);
-      if (saved) setCart(JSON.parse(saved));
+      if (saved) {
+        const items: CartItem[] = JSON.parse(saved);
+        setCart(items);
+        // Refresh saved prices without replacing edits made while the requests run.
+        for (const id of Array.from(new Set(items.map(item => item.product_id)))) {
+          api.getProduct(id).then(({ price, mrp }) => {
+            setCart(current => current.map(item => item.product_id === id ? { ...item, price, mrp } : item));
+          }).catch(() => { /* Checkout revalidates prices if the catalog is offline. */ });
+        }
+      }
       const savedWish = localStorage.getItem(WISHLIST_STORAGE_KEY);
       if (savedWish) setWishlist(JSON.parse(savedWish));
       const savedLoc = localStorage.getItem(LOC_STORAGE_KEY);

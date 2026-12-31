@@ -176,6 +176,8 @@ export default function InventoryPage() {
               <option>Electronics</option>
               <option>Mobiles &amp; Laptops</option>
               <option>Fashion &amp; Apparel</option>
+              <option>Furniture</option>
+              <option>Home Decor</option>
               <option>Health &amp; Medical</option>
               <option>Workout Supplements</option>
               <option>Home &amp; Kitchen</option>

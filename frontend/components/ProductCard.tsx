@@ -19,7 +19,7 @@ export default function ProductCard({ product }: { product: Product }) {
       <div className="relative aspect-[5/4] bg-white border-b border-slate-100 p-3 overflow-hidden">
         <Link href={`/products/${product.slug}`} className="w-full h-full block">
           <img
-            src={product.image_url}
+            loading="lazy" src={product.image_url}
             alt={product.title}
             className="w-full h-full object-contain group-hover:scale-[1.04] transition duration-300"
           />
@@ -77,13 +77,13 @@ export default function ProductCard({ product }: { product: Product }) {
 
           {/* Rating + Live Stock Pill */}
           <div className="flex items-center justify-between gap-2 pt-0.5">
-            <div className="flex items-center space-x-1.5">
+            {!product.review_count ? <span className="text-xs font-semibold text-blue-700">New · No reviews yet</span> : <div className="flex items-center space-x-1.5">
               <span className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded bg-emerald-700 text-white text-[11px] font-bold">
                 <span>{product.rating.toFixed(1)}</span>
                 <Star className="w-3 h-3 fill-white" />
               </span>
               <span className="text-xs text-slate-500">({product.review_count.toLocaleString()})</span>
-            </div>
+            </div>}
 
             <span
               className={`inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${

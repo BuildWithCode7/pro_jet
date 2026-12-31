@@ -24,12 +24,20 @@ import ProductCard from "@/components/ProductCard";
 import { useStore } from "@/components/StoreContext";
 
 const HERO_SLIDES = [
+  { badge: "HOME DECOR", title: "A little more colour.",
+    subtitle: "Brighten up your room with lamps, cushions and wall art.",
+    ctaLabel: "Explore home decor", href: "/?category=Home%20Decor",
+    gradient: "from-orange-50 via-orange-100 to-orange-200", featuredImage: "/catalog-art/lamp-bd6549" },
   { badge: "THE BIG TECH SALE", title: "Big sound. Bigger savings.",
     subtitle: "Headphones, speakers and more. Take 10% off with WELCOME10.",
     ctaLabel: "Explore electronics", href: "/?category=Electronics",
     gradient: "from-amber-50 via-orange-100 to-orange-300", featuredImage: "/products/sonicpulse-anc-headphones.jpg" },
-  { badge: "THE STYLE EDIT", title: "Layer up for less.",
-    subtitle: "Discover jackets, cotton hoodies and everyday denim.",
+  { badge: "NEW IN FURNITURE", title: "Room to settle in.",
+    subtitle: "Find compact sofas, study desks and storage for your space.",
+    ctaLabel: "Shop furniture", href: "/?category=Furniture",
+    gradient: "from-teal-50 via-teal-100 to-teal-200", featuredImage: "/catalog-art/sofa-287274" },
+  { badge: "THE STYLE EDIT", title: "Everyday essentials.",
+    subtitle: "Cotton tees from ₹240, kurtis from ₹480 and chinos from ₹880.",
     ctaLabel: "Shop fashion", href: "/?category=Fashion%20%26%20Apparel",
     gradient: "from-rose-50 via-pink-100 to-rose-300", featuredImage: "/products/alpineguard-lightweight-puffer-jacket.jpg" },
   { badge: "HOME & KITCHEN", title: "Your café, at home.",
@@ -57,6 +65,16 @@ const CATEGORY_CARDS = [
     name: "Fashion & Apparel",
     tagline: "Shirts, Jeans, Jackets & Shoes",
     image: "/products/alpineguard-lightweight-puffer-jacket.jpg",
+  },
+  {
+    name: "Furniture",
+    tagline: "Sofas, beds & desks",
+    image: "/catalog-art/sofa-287274",
+  },
+  {
+    name: "Home Decor",
+    tagline: "Lighting, textiles & wall art",
+    image: "/catalog-art/lamp-bd6549",
   },
   {
     name: "Health & Medical",
@@ -107,6 +125,7 @@ function StorefrontContent() {
   const [wishlistOnly, setWishlistOnly] = useState<boolean>(urlWishlist);
   const [sort, setSort] = useState<string>("featured");
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [shelf, setShelf] = useState("");
   const [displayLimit, setDisplayLimit] = useState<number>(24);
 
   useEffect(() => {
@@ -157,12 +176,17 @@ function StorefrontContent() {
   }, []);
 
   const visibleProducts = products.filter((p) => {
+    if (shelf && p.subcategory !== shelf) return false;
     if (inStockOnly && p.stock_qty <= 0) return false;
     if (wishlistOnly && !wishlist.includes(p.id)) return false;
     return true;
   });
 
+  const shelves = Array.from(new Set(products.map(p => p.subcategory))).sort();
+  useEffect(() => { setShelf(""); }, [selectedCategory, urlQuery, selectedBrand]);
+
   const clearAllFilters = () => {
+    setShelf("");
     setSelectedCategory("All");
     setSelectedBrand("All");
     setPricePreset("all");
@@ -175,7 +199,7 @@ function StorefrontContent() {
   };
 
   const hasActiveFilters =
-    Boolean(urlQuery) ||
+    Boolean(shelf) || Boolean(urlQuery) ||
     selectedCategory !== "All" ||
     selectedBrand !== "All" ||
     pricePreset !== "all" ||
@@ -470,6 +494,17 @@ function StorefrontContent() {
 
           {/* Product Results Area */}
           <div className="flex-1 w-full space-y-4">
+            {(shelves.length > 1 || shelf) && (
+              <label className="flex items-center gap-3 rounded-xl border bg-white px-4 py-3 text-sm font-semibold">
+                Product type
+                <select value={shelf} onChange={e => { setShelf(e.target.value); setDisplayLimit(24); }}
+                  className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal">
+                  <option value="">All product types</option>
+                  {shelf && !shelves.includes(shelf) && <option value={shelf}>{shelf}</option>}
+                  {shelves.map(name => <option key={name} value={name}>{name}</option>)}
+                </select>
+              </label>
+            )}
             <div className="bg-white rounded-xl border border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-sm">
               <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
                 <span>

@@ -216,13 +216,13 @@ export default function ProductDetailPage() {
             </h1>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded bg-emerald-700 text-white text-xs font-bold">
+              {product.review_count ? <><span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded bg-emerald-700 text-white text-xs font-bold">
                 <span>{product.rating.toFixed(1)}</span>
                 <Star className="w-3.5 h-3.5 fill-white" />
               </span>
               <a href="#reviews" className="text-xs font-medium text-brand-600 hover:underline">
                 {product.review_count.toLocaleString()} verified ratings
-              </a>
+              </a></> : <span className="text-sm text-slate-500">New · No reviews yet</span>}
               <span
                 className={`inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                   !inStock
@@ -510,7 +510,7 @@ export default function ProductDetailPage() {
             <div>
               <h2 className="text-base font-extrabold text-slate-900">Customer Reviews</h2>
               <p className="text-xs text-slate-500">
-                Average rating {product.rating.toFixed(1)} out of 5 ({product.review_count} total reviews)
+                {product.review_count ? "Average rating " + product.rating.toFixed(1) + " out of 5 (" + product.review_count + " total reviews)" : "Be the first to review this item."}
               </p>
             </div>
           </div>

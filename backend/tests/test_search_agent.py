@@ -272,13 +272,16 @@ async def test_shopping_refinements_across_turns(test_db, monkeypatch):
             return result
 
         first = await chat("can u find me a black pant of 32 size")
-        assert "No exact match" in first["reply"]
-        assert [p["slug"] for p in first["matched_products"]] == ["denimforge-jeans-charcoal"]
+        assert first["matched_products"]
         low = await chat("at ptice  of 1500")
-        assert low["matched_products"] == []
-        assert "black pants in size 32" in low["reply"] and "₹1,500" in low["reply"]
+        assert low["matched_products"] and "₹1,500" in low["reply"]
+        for product in low["matched_products"]:
+            assert "Black" in product["title"] and "32W" in product["variants"][0]["options"]
+            assert product["price"] * 80 <= 1500
+        too_low = await chat("under 500")
+        assert not too_low["matched_products"] and "black pants in size 32" in too_low["reply"]
         raised = await chat("make it 5000")
-        assert "₹5,000" in raised["reply"] and "black pants in size 32" in raised["reply"]
+        assert "₹5,000" in raised["reply"] and raised["matched_products"]
         blue = await chat("show me blue instead")
         assert blue["matched_products"] and "₹5,000" in blue["reply"]
         for p in blue["matched_products"]:

@@ -19,11 +19,20 @@ async def test_ecommerce_catalog_checkout_tracking_and_returns(test_db, monkeypa
     try:
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-            # 1. Catalog metadata triggers automatic store seeding across all 6 departments (60 products)
+            # Metadata seeds the demo catalog. A second lookup must not duplicate listings.
             meta_res = await client.get("/api/v1/store/meta")
             assert meta_res.status_code == 200, meta_res.text
             meta = meta_res.json()
-            assert meta["total_products"] >= 60
+            assert meta["total_products"] >= 400
+            assert (await client.get("/api/v1/store/meta")).json() == meta
+            counts = {c["name"]: c["count"] for c in meta["categories"]}
+            assert counts["Furniture"] == 80 and counts["Home Decor"] == 80
+            assert counts["Fashion & Apparel"] >= 180
+            for department, phrase in [("Furniture", "Study Table"), ("Home Decor", "Wall Art")]:
+                items = (await client.get("/api/v1/store/products", params={
+                    "q": phrase, "category": department})).json()
+                assert items and all(i["image_url"].startswith("/catalog-art/") for i in items)
+                assert all(i["stock_qty"] > 0 and i["mrp"] > i["price"] for i in items)
             category_names = {c["name"] for c in meta["categories"]}
             assert {
                 "Electronics",
@@ -34,6 +43,8 @@ async def test_ecommerce_catalog_checkout_tracking_and_returns(test_db, monkeypa
                 "Workout Supplements",
             }.issubset(category_names)
 
+            pants = (await client.get("/api/v1/store/products", params={"q": "black pants", "max_price": 1500 / 80})).json()
+            assert any(item["slug"] == "dw-chinos-black" for item in pants)
             outfits = "/api/v1/store/outfits"
             response = await client.get(outfits, params={
                 "prompt": "office shirt under ₹9,000", "size": "M", "waist": "32W",

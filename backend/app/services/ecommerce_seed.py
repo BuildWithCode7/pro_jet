@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.ecommerce import Order, OrderItem, Product, ProductReview
 from app.services.ecommerce_catalog_extra import EXTRA_SEED_PRODUCTS
+from app.services.everyday_catalog import listings
 
 
 SEED_PRODUCTS: list[dict] = [
@@ -32,8 +33,8 @@ SEED_PRODUCTS: list[dict] = [
         "variants": [
             {"name": "Color", "options": ["Obsidian Black", "Titanium Silver", "Deep Navy"]},
         ],
-        "price": 179.00,
-        "mrp": 249.00,
+        "price": 45.00,
+        "mrp": 56.25,
         "rating": 4.7,
         "stock_qty": 42,
         "badge": "Best Seller",
@@ -65,8 +66,8 @@ SEED_PRODUCTS: list[dict] = [
         "variants": [
             {"name": "Size", "options": ["27-inch 4K", "32-inch 4K"]},
         ],
-        "price": 549.00,
-        "mrp": 699.00,
+        "price": 498.75,
+        "mrp": 623.50,
         "rating": 4.8,
         "stock_qty": 16,
         "badge": "ShopSphere Choice",
@@ -98,8 +99,8 @@ SEED_PRODUCTS: list[dict] = [
         "variants": [
             {"name": "Switch Type", "options": ["Tactile Brown", "Linear Red", "Silent Ink"]},
         ],
-        "price": 109.00,
-        "mrp": 149.00,
+        "price": 35.00,
+        "mrp": 43.75,
         "rating": 4.6,
         "stock_qty": 60,
         "badge": "Top Deal",
@@ -130,8 +131,8 @@ SEED_PRODUCTS: list[dict] = [
         "variants": [
             {"name": "Color", "options": ["Pearl White", "Graphite"]},
         ],
-        "price": 79.00,
-        "mrp": 129.00,
+        "price": 20.00,
+        "mrp": 25.00,
         "rating": 4.5,
         "stock_qty": 95,
         "badge": "Top Deal",
@@ -164,8 +165,8 @@ SEED_PRODUCTS: list[dict] = [
             {"name": "Storage", "options": ["256GB", "512GB"]},
             {"name": "Color", "options": ["Titanium Natural", "Desert Gold", "Space Black"]},
         ],
-        "price": 799.00,
-        "mrp": 949.00,
+        "price": 411.25,
+        "mrp": 514.00,
         "rating": 4.8,
         "stock_qty": 28,
         "badge": "ShopSphere Choice",
@@ -198,8 +199,8 @@ SEED_PRODUCTS: list[dict] = [
             {"name": "Memory", "options": ["16GB / 512GB", "32GB / 1TB"]},
             {"name": "Finish", "options": ["Starlight Silver", "Midnight Slate"]},
         ],
-        "price": 999.00,
-        "mrp": 1249.00,
+        "price": 686.25,
+        "mrp": 857.75,
         "rating": 4.9,
         "stock_qty": 14,
         "badge": "Best Seller",
@@ -230,8 +231,8 @@ SEED_PRODUCTS: list[dict] = [
         "variants": [
             {"name": "Strap", "options": ["Fluoroelastomer Sport", "Woven Nylon", "Brown Leather"]},
         ],
-        "price": 189.00,
-        "mrp": 249.00,
+        "price": 30.00,
+        "mrp": 37.50,
         "rating": 4.6,
         "stock_qty": 52,
         "badge": "Trending",
@@ -263,8 +264,8 @@ SEED_PRODUCTS: list[dict] = [
             {"name": "Size", "options": ["S", "M", "L", "XL", "XXL"]},
             {"name": "Color", "options": ["Heather Charcoal", "Forest Olive", "Sandstone", "Jet Black"]},
         ],
-        "price": 54.00,
-        "mrp": 78.00,
+        "price": 12.50,
+        "mrp": 15.50,
         "rating": 4.7,
         "stock_qty": 120,
         "badge": "Best Seller",
@@ -296,8 +297,8 @@ SEED_PRODUCTS: list[dict] = [
             {"name": "Size", "options": ["US 7", "US 8", "US 9", "US 10", "US 11"]},
             {"name": "Color", "options": ["Cloud White / Cobalt", "Carbon Black", "Volt Coral"]},
         ],
-        "price": 89.00,
-        "mrp": 135.00,
+        "price": 20.00,
+        "mrp": 25.00,
         "rating": 4.5,
         "stock_qty": 75,
         "badge": "Top Deal",
@@ -328,8 +329,8 @@ SEED_PRODUCTS: list[dict] = [
         "variants": [
             {"name": "Color", "options": ["Matte Black", "Slate Olive"]},
         ],
-        "price": 94.00,
-        "mrp": 140.00,
+        "price": 15.00,
+        "mrp": 18.75,
         "rating": 4.8,
         "stock_qty": 39,
         "badge": "ShopSphere Choice",
@@ -361,8 +362,8 @@ SEED_PRODUCTS: list[dict] = [
         "variants": [
             {"name": "Edition", "options": ["Brushed Steel", "Matte Espresso Black"]},
         ],
-        "price": 269.00,
-        "mrp": 379.00,
+        "price": 110.00,
+        "mrp": 137.50,
         "rating": 4.7,
         "stock_qty": 9,
         "badge": "Best Seller",
@@ -393,8 +394,8 @@ SEED_PRODUCTS: list[dict] = [
         "variants": [
             {"name": "Color", "options": ["Arctic White", "Warm Grey"]},
         ],
-        "price": 159.00,
-        "mrp": 219.00,
+        "price": 97.50,
+        "mrp": 122.00,
         "rating": 4.6,
         "stock_qty": 34,
         "badge": "Top Deal",
@@ -428,8 +429,8 @@ SEED_PRODUCTS: list[dict] = [
         "variants": [
             {"name": "Cuff Kit", "options": ["Standard + Wide Cuff (22-42cm)", "Monitor + AC Adapter"]},
         ],
-        "price": 49.00,
-        "mrp": 69.00,
+        "price": 18.00,
+        "mrp": 22.50,
         "rating": 4.8,
         "stock_qty": 38,
         "badge": "ShopSphere Choice",
@@ -461,8 +462,8 @@ SEED_PRODUCTS: list[dict] = [
         "variants": [
             {"name": "Pack", "options": ["Single Unit + Case", "Family Dual Pack"]},
         ],
-        "price": 28.00,
-        "mrp": 42.00,
+        "price": 10.00,
+        "mrp": 12.50,
         "rating": 4.7,
         "stock_qty": 54,
         "badge": "Best Seller",
@@ -493,8 +494,8 @@ SEED_PRODUCTS: list[dict] = [
         "variants": [
             {"name": "Finish", "options": ["Arctic White & Slate", "Midnight Black"]},
         ],
-        "price": 24.00,
-        "mrp": 36.00,
+        "price": 8.00,
+        "mrp": 10.00,
         "rating": 4.6,
         "stock_qty": 45,
         "badge": None,
@@ -525,8 +526,8 @@ SEED_PRODUCTS: list[dict] = [
         "variants": [
             {"name": "Kit Edition", "options": ["120-Pc Home & Car", "240-Pc Family & Outdoor"]},
         ],
-        "price": 32.00,
-        "mrp": 49.00,
+        "price": 7.50,
+        "mrp": 9.50,
         "rating": 4.9,
         "stock_qty": 27,
         "badge": "ShopSphere Choice",
@@ -560,8 +561,8 @@ SEED_PRODUCTS: list[dict] = [
             {"name": "Flavor", "options": ["Double Rich Chocolate", "Vanilla Bean", "Café Mocha"]},
             {"name": "Size", "options": ["2 kg (66 Servings)", "1 kg (33 Servings)"]},
         ],
-        "price": 68.00,
-        "mrp": 89.00,
+        "price": 60.00,
+        "mrp": 75.00,
         "rating": 4.8,
         "stock_qty": 11,
         "badge": "Best Seller",
@@ -593,8 +594,8 @@ SEED_PRODUCTS: list[dict] = [
         "variants": [
             {"name": "Pack Size", "options": ["500g (100 Servings)", "250g (50 Servings)"]},
         ],
-        "price": 29.00,
-        "mrp": 42.00,
+        "price": 20.00,
+        "mrp": 25.00,
         "rating": 4.9,
         "stock_qty": 66,
         "badge": "ShopSphere Choice",
@@ -625,8 +626,8 @@ SEED_PRODUCTS: list[dict] = [
         "variants": [
             {"name": "Flavor", "options": ["Wild Berry Punch", "Blue Raspberry", "Watermelon Ice"]},
         ],
-        "price": 39.00,
-        "mrp": 55.00,
+        "price": 18.00,
+        "mrp": 22.50,
         "rating": 4.7,
         "stock_qty": 29,
         "badge": "Top Deal",
@@ -657,8 +658,8 @@ SEED_PRODUCTS: list[dict] = [
         "variants": [
             {"name": "Formula", "options": ["Active Stack (Men & Women)", "Sport High-Potency"]},
         ],
-        "price": 34.00,
-        "mrp": 48.00,
+        "price": 12.50,
+        "mrp": 15.50,
         "rating": 4.8,
         "stock_qty": 82,
         "badge": "Trending",
@@ -691,8 +692,8 @@ SEED_PRODUCTS: list[dict] = [
             {"name": "Size", "options": ["S", "M", "L", "XL", "XXL"]},
             {"name": "Color", "options": ["Sky Blue", "Crisp White", "Soft Sage"]},
         ],
-        "price": 44.00,
-        "mrp": 65.00,
+        "price": 10.00,
+        "mrp": 12.50,
         "rating": 4.7,
         "stock_qty": 90,
         "badge": "Best Seller",
@@ -724,8 +725,8 @@ SEED_PRODUCTS: list[dict] = [
             {"name": "Waist", "options": ["30W", "32W", "34W", "36W", "38W"]},
             {"name": "Wash", "options": ["Deep Indigo", "Charcoal Rinse", "Vintage Mid Blue"]},
         ],
-        "price": 58.00,
-        "mrp": 88.00,
+        "price": 16.00,
+        "mrp": 20.00,
         "rating": 4.6,
         "stock_qty": 64,
         "badge": "Top Deal",
@@ -757,8 +758,8 @@ SEED_PRODUCTS: list[dict] = [
             {"name": "Size", "options": ["S", "M", "L", "XL", "XXL"]},
             {"name": "Color", "options": ["Deep Navy", "Stealth Black", "Slate Heather"]},
         ],
-        "price": 26.00,
-        "mrp": 39.00,
+        "price": 5.00,
+        "mrp": 6.25,
         "rating": 4.8,
         "stock_qty": 110,
         "badge": "Best Seller",
@@ -790,8 +791,8 @@ SEED_PRODUCTS: list[dict] = [
             {"name": "Size", "options": ["S", "M", "L", "XL", "XXL"]},
             {"name": "Color", "options": ["Matte Charcoal Black", "Alpine Olive", "Deep Navy"]},
         ],
-        "price": 84.00,
-        "mrp": 129.00,
+        "price": 27.50,
+        "mrp": 34.50,
         "rating": 4.8,
         "stock_qty": 14,
         "badge": "ShopSphere Choice",
@@ -804,6 +805,7 @@ SEED_PRODUCTS: list[dict] = [
 ]
 
 SEED_PRODUCTS.extend(EXTRA_SEED_PRODUCTS)
+SEED_PRODUCTS.extend(listings())
 
 
 async def ensure_store_seeded(db: AsyncSession, organization_id: uuid.UUID) -> None:
@@ -812,6 +814,11 @@ async def ensure_store_seeded(db: AsyncSession, organization_id: uuid.UUID) -> N
     if not get_settings().demo:
         return
     seeded_slugs = {p["slug"] for p in SEED_PRODUCTS}
+    # Avoid hydrating hundreds of product records on every chat and store request.
+    existing_slugs = set((await db.scalars(select(Product.slug).where(
+        Product.organization_id == organization_id))).all())
+    if seeded_slugs.issubset(existing_slugs):
+        return
     existing_prods = list(
         (await db.execute(select(Product).where(Product.organization_id == organization_id))).scalars().all()
     )
@@ -823,9 +830,6 @@ async def ensure_store_seeded(db: AsyncSession, organization_id: uuid.UUID) -> N
             new_url = f"/products/{prod.slug}.jpg"
             prod.image_url = new_url
             prod.gallery_urls = [new_url]
-            changed = True
-        elif prod.slug not in seeded_slugs and prod.image_url.endswith(".svg"):
-            await db.delete(prod)
             changed = True
 
     if existing_prods:
@@ -852,7 +856,7 @@ async def ensure_store_seeded(db: AsyncSession, organization_id: uuid.UUID) -> N
         if p["slug"] in existing_by_slug:
             continue
         discount = max(0, int(round((1 - (p["price"] / p["mrp"])) * 100)))
-        img = f"/products/{p['slug']}.jpg"
+        img = p.get("image_url") or f"/products/{p['slug']}.jpg"
         prod = Product(
             id=uuid.uuid4(),
             organization_id=organization_id,
@@ -870,7 +874,7 @@ async def ensure_store_seeded(db: AsyncSession, organization_id: uuid.UUID) -> N
             mrp=p["mrp"],
             discount_percent=discount,
             rating=p["rating"],
-            review_count=128 + idx * 37,
+            review_count=128 + idx * 37 if p["rating"] else 0,
             stock_qty=p["stock_qty"],
             image_url=img,
             gallery_urls=[img],
@@ -889,6 +893,8 @@ async def ensure_store_seeded(db: AsyncSession, organization_id: uuid.UUID) -> N
         inserted_any = True
         changed = True
 
+        if not p["rating"]:
+            continue
         db.add(
             ProductReview(
                 organization_id=organization_id,

@@ -82,10 +82,16 @@ CATALOG_REQUEST = re.compile(
     r"looking for|search for|do you have)\s+", re.I)
 ITEM = re.compile(
     r"(?:(?:a|an|some|any|the) )?(?:(?P<cheap>cheapest) )?"
-    r"(?:(?P<color>blue|black|white|red|grey|gray|green|pink|navy|brown|purple|yellow) )?"
+    r"(?:(?P<color>blue|black|white|red|grey|gray|green|pink|navy|brown|purple|yellow|maroon|teal|cream|terracotta|walnut|mustard) )?"
     r"(?P<item>shirts?|t-shirts?|hoodies?|jeans|pants?|trousers|jackets?|shoes|sneakers|"
     r"bags?|backpacks?|headphones|earbuds|smartwatches|smartwatch|phones?|mobiles?|"
-    r"laptops?|keyboards?|monitors?|whey protein|protein powder|creatine|pre-workout)"
+    r"laptops?|keyboards?|monitors?|whey protein|protein powder|creatine|pre-workout|"
+    r"kurtas?|kurtis?|sarees?|leggings|dupattas?|dresses|dress|skirts?|joggers?|shorts|vests?|"
+    r"cargo pants|track pants|palazzos?|pyjamas?|sweatshirts?|cardigans?|polo t-shirts?|"
+    r"sofas?|couch|chairs?|armchairs?|beds?|wardrobes?|tables?|study tables?|dining tables?|"
+    r"coffee tables?|side tables?|desks?|bookshelves|bookshelf|stools?|shoe racks?|tv units?|"
+    r"furniture|home decor|home decorations?|lamps?|mirrors?|clocks?|rugs?|curtains?|wall art|"
+    r"cushions?|vases?|planters?|baskets?|photo frames?|candles?|door mats?|trays?)"
     r"(?: (?:in )?size (?P<size>xxl|xl|[sml]|\d{2}w?))?", re.I)
 
 
@@ -99,9 +105,16 @@ def catalog_request(text):
     if not match:
         return None
     item = match["item"]
-    if item == "smartwatches":
+    if item in {"home decor", "home decoration", "home decorations", "furniture"}:
+        return ProductSearchQuery(category="Furniture" if item == "furniture" else "Home Decor",
+                                  color=match["color"], cheapest=bool(match["cheap"]))
+    if item == "bookshelves":
+        item = "bookshelf"
+    elif item == "dresses":
+        item = "dress"
+    elif item == "smartwatches":
         item = "smartwatch"
-    elif item not in {"jeans", "pants", "trousers", "shoes", "sneakers", "headphones", "earbuds"}:
+    elif item not in {"jeans", "pants", "trousers", "shoes", "sneakers", "headphones", "earbuds", "dress", "leggings", "shorts", "cargo pants", "track pants"}:
         item = item.removesuffix("s")
     if item == "pant":
         item = "pants"

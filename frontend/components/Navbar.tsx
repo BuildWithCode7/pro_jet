@@ -22,6 +22,8 @@ const QUICK_CATEGORIES = [
   "Electronics",
   "Mobiles & Laptops",
   "Fashion & Apparel",
+  "Furniture",
+  "Home Decor",
   "Health & Medical",
   "Workout Supplements",
   "Home & Kitchen",
