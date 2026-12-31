@@ -93,6 +93,7 @@ def build_support_graph(
                 **(state.get("triage") or {}),
                 "matched_count": len(res_state.get("matched_products", [])),
                 "last_search": res_state.get("search_parsed_query", {}),
+                "offered_cheapest": "Show the cheapest options" in (res_state.get("suggested_actions") or []),
             }
 
         await nodes.db.commit()
@@ -140,6 +141,10 @@ def build_support_graph(
         ticket = res_t.scalar_one_or_none()
         if ticket:
             ticket.category = mode
+            if mode in {"order_tracking", "returns_refund"}:
+                # Carry only a verified, single-order lookup across turns.
+                order = res_state.get("order_info") or {}
+                ticket.triage_metadata = {"last_order": order.get("order_number")}
             ticket.priority = state.get("priority", "low")
             ticket.sentiment = state.get("sentiment", "neutral")
             ticket.requires_escalation = False

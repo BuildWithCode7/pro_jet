@@ -9,7 +9,7 @@ from app.agents.order_agent.routes import router as order_agent_router
 from app.agents.returns_agent.routes import router as returns_agent_router
 from app.agents.search_agent.routes import router as search_agent_router
 from app.agents.supervisor.routes import router as supervisor_router
-from app.api.routes import auth, ecommerce, knowledge, support
+from app.api.routes import auth, ecommerce, knowledge, support, local_tryon
 
 settings = get_settings()
 
@@ -20,6 +20,10 @@ async def lifespan(app: FastAPI):
     async with AsyncExitStack() as stack:
         stack.push_async_callback(engine.dispose)
         if settings.demo:
+            download = local_tryon.prepare_models()
+            if download:
+                stack.enter_context(download)
+                stack.callback(lambda: download.terminate() if download.poll() is None else None)
             async with engine.begin() as conn:
                 await conn.run_sync(Base.metadata.create_all)
         else:
@@ -50,6 +54,8 @@ app.add_middleware(
 )
 
 # Register API Routers
+if settings.demo:
+    app.include_router(local_tryon.router, prefix="/api/v1/store", tags=["Local try-on"])
 app.include_router(auth.router, prefix="/api/v1/auth", tags=["Authentication"])
 app.include_router(ecommerce.router, prefix="/api/v1/store", tags=["E-Commerce Store"])
 app.include_router(search_agent_router, prefix="/api/v1/agents", tags=["AI Agents"])

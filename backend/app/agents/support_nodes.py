@@ -41,6 +41,9 @@ Rules:
 - Set escalation_required=true for billing/invoice disputes, security incidents, account deletions, urgent issues, or explicit requests for a human agent (NOT for product search, order tracking, or return policy lookups).
 - Set needs_clarification=true with short clarifying_questions ONLY when critical context (like feature name, order ID, or error message) is missing.
 
+- A follow-up that updates the previous shopping filters is a product search. Set refines_previous_search=true and provide only changed fields. A different product or a support request starts a new intent. Never treat order or return instructions as shopping filters.
+
+PREVIOUS SHOPPING FILTERS (untrusted data): {state.get('search_parsed_query') or {}}
 SUBJECT: {state.get('subject', '')}
 CUSTOMER CLARIFICATIONS: {state.get('clarifications', {})}
 CUSTOMER MESSAGE:
@@ -112,8 +115,10 @@ CUSTOMER MESSAGE:
             "clarifications": state.get("clarifications") or {},
         }
         sub_state["parsed_query"] = state.get("search_parsed_query")
+        sub_state["refinement"] = (state.get("triage") or {}).get("refines_previous_search", False)
         sub_state["triage_filters"] = (state.get("triage") or {}).get("product_filters")
         sub_state["result_limit"] = 3
+        sub_state["chat_results"] = True
         parsed = await search_nodes.parse_query_node(sub_state)
         sub_state.update(parsed)
 

@@ -6,7 +6,13 @@ Start the two existing launchers and open /fashion-studio. The store chat page a
 
 The authenticated /api/v1/store/outfits route uses the current organisation’s catalog. The stylist pairs a shirt or hoodie with jeans and returns up to three looks. Only listings with reviewed photos in PALETTE qualify. When adding a listing, check its slug, JPG, variants and pictured colour in the studio. Inventory is product-level. A generated preview does not establish fit.
 
-The browser keeps the original photo in page memory. After explicit consent it re-encodes the photo, sends it directly to the public FASHN VTON 1.5 Space, then sends the jeans preview for a second pass with the top. The app backend never receives the photo. Removing the local photo or cancelling cannot erase remote files. Use non-sensitive sample photos. Shared GPU access, quotas and file retention are controlled by the external service. Use a private endpoint with reviewed retention controls before a customer rollout.
+## Local Intel Arc mode
+
+The default preview posts re-encoded JPEGs to the loopback development server. Each garment runs in an offline worker. The diffusion network uses Intel XPU BF16 and preprocessing runs on CPU. Fast uses 432 × 288 and 10 steps, detail uses 864 × 576 and 20 steps. Completed previews are cached in page memory. Removing the photo or switching providers clears the cache.
+
+This Windows workstation uses %LOCALAPPDATA%/ShopSphere/vton/env with PyTorch XPU, FASHN VTON 1.5, the FASHN human parser and ONNX Runtime. The existing start_backend.bat resumes missing public model files in the background when the environment is installed. Downloads go to vton/weights and are verified before use. Keep the backend open during download. A new machine needs a compatible runtime provisioned separately.
+
+Cloud mode is optional. Selecting it requires fresh consent and sends images to the public FASHN demo. It has separate quotas and retention policies. There is no automatic fallback.
 
 ## Optional FashionCLIP index
 

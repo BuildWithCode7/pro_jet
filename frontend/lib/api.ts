@@ -119,6 +119,26 @@ export interface SearchMatchProduct extends Product {
   missing_attributes: string[];
 }
 
+function matchedOption(product: SearchMatchProduct, options: string[]) {
+  return options.find(option =>
+    product.matched_attributes.some(attribute => attribute.endsWith(": " + option)));
+}
+
+export function cartVariant(product: SearchMatchProduct) {
+  return product.variants.map(({options}) => matchedOption(product, options) ?? options[0])
+    .filter(Boolean).join(" / ") || "Standard";
+}
+
+export function trialRoomLink(product: SearchMatchProduct) {
+  if (!["Shirts", "Hoodies & Sweatshirts", "Jeans & Bottoms"].includes(product.subcategory)) return null;
+  const params = new URLSearchParams({keep: product.slug});
+  for (const variant of product.variants) {
+    const option = matchedOption(product, variant.options);
+    if (option && ["Size", "Waist"].includes(variant.name)) params.set(variant.name.toLowerCase(), option);
+  }
+  return "/fashion-studio?" + params;
+}
+
 export interface SearchAgentResponse {
   thread_id: string;
   status: string;

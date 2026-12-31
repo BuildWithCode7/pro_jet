@@ -251,3 +251,63 @@ async def test_semantic_search_reuses_triage_filters():
     })
     assert result["parsed_query"]["product_type"] == "shirt"
     assert result["parsed_query"]["max_price"] == 62.5
+
+
+async def test_shopping_refinements_across_turns(test_db, monkeypatch):
+    async def override():
+        yield test_db
+
+    monkeypatch.setitem(app.dependency_overrides, get_db, override)
+    monkeypatch.setitem(app.dependency_overrides, get_llm_service, lambda: object())
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        ticket = None
+
+        async def chat(message):
+            nonlocal ticket
+            response = await client.post("/api/v1/support/chat", json={"message": message, "ticket_id": ticket})
+            assert response.status_code == 200, response.text
+            result = response.json()
+            ticket = result["ticket_id"]
+            assert result["status"] == "resolved"
+            return result
+
+        first = await chat("can u find me a black pant of 32 size")
+        assert "No exact match" in first["reply"]
+        assert [p["slug"] for p in first["matched_products"]] == ["denimforge-jeans-charcoal"]
+        low = await chat("at ptice  of 1500")
+        assert low["matched_products"] == []
+        assert "black pants in size 32" in low["reply"] and "₹1,500" in low["reply"]
+        raised = await chat("make it 5000")
+        assert "₹5,000" in raised["reply"] and "black pants in size 32" in raised["reply"]
+        blue = await chat("show me blue instead")
+        assert blue["matched_products"] and "₹5,000" in blue["reply"]
+        for p in blue["matched_products"]:
+            assert p["availability_status"] == "available"
+            assert p["price"] * 80 <= 5000
+            assert "32W" in p["variants"][0]["options"]
+        assert not (await chat("size 48"))["matched_products"]
+        assert (await chat("show me laptops"))["matched_products"]
+
+
+def test_refinements_and_intent_boundaries():
+    from app.agents.search_agent.shopping import direct_query
+
+    previous = direct_query("mujhe kala pant 32 size chahiye").model_dump()
+    q = direct_query("blue size 34 5000 ke andar", previous)
+    assert (q.product_type, q.color, q.size, q.max_price) == ("pants", "blue", "34", 62.5)
+    assert direct_query("cancel my order", previous) is None
+    assert direct_query("return my black pants", previous) is None
+    assert direct_query("order status 1500", previous) is None
+
+
+async def test_semantic_refinement_preserves_price_and_size():
+    from app.agents.search_agent.search_nodes import SearchNodes
+
+    result = await SearchNodes(db=None, llm=object()).parse_query_node({
+        "user_query": "Could we go with something in olive instead?",
+        "refinement": True,
+        "parsed_query": {"product_type": "hoodie", "size": "L", "color": "red", "max_price": 60},
+        "triage_filters": {"color": "olive", "max_price": 4800},
+    })
+    q = result["parsed_query"]
+    assert (q["product_type"], q["size"], q["color"], q["max_price"]) == ("hoodie", "L", "olive", 60)

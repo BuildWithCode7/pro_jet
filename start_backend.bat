@@ -2,6 +2,7 @@
 setlocal
 title ShopSphere Backend - 8000
 set "PYTHONUNBUFFERED=1"
+set "SHOPSPHERE_LOCAL_TRYON=0"
 set "LOG_LEVEL=INFO"
 cd /d "%~dp0backend" || exit /b 1
 set "PYTHON=%LOCALAPPDATA%\ShopSphere\venv\Scripts\python.exe"

@@ -8,7 +8,8 @@ RATE = Decimal(80)
 AMOUNT = r"(?:₹|\$|rs\.?|inr|usd)?\s*\d[\d,]*(?:\.\d+)?(?:\s*k\b)?(?![\w,]|\s*(?:kg|gb|ml|grams?|inch|g)\b)"
 BUDGET = re.compile(
     rf"(?P<cue>\b(?:under|below|within|up to|upto|less than|at most|max(?:imum)?|"
-    rf"budget(?: of| is)?|price(?: of| is)?|priced at|around|above|over|at least|"
+    rf"budget(?:\s+(?:of|is))?|(?:at\s+)?(?:price|ptice|prcie|prize|pric)(?:\s+(?:of|is))?|"
+    rf"priced at|make it|change (?:the )?budget to|around|above|over|at least|"
     rf"more than|between|from|for|at)\s*[:=]?\s*|(?=[₹$]|\b(?:rs\.?|inr|usd)\s*\d))"
     rf"(?P<first>{AMOUNT})(?:\s*(?:-|–|and|to)\s*(?P<second>{AMOUNT}))?", re.I)
 SUPPLEMENTS = re.compile(r"\b(?:gym|workout|fitness|sports?)\s+sup+l+[ei]ments?\b|\bsup+l+[ei]ments?\b", re.I)
@@ -38,7 +39,20 @@ def amount(token, dollars=False):
     return float(value)
 
 
+def normalize(text):
+    text = " ".join(text.lower().strip(" \t\n?!.").split())
+    text = re.sub(r"^(?:can|could) (?:u|you) (?:please )?", "", text)
+    text = re.sub(r"\b(?:kaala|kala|kali)\b", "black", text)
+    text = re.sub(r"\b(?:neela|nila|neeli)\b", "blue", text)
+    text = re.sub(r"^(?:mujhe|mere liye) ", "", text)
+    text = re.sub(r" (?:dikhao|dikha do|chahiye|dikhana)$", "", text)
+    text = re.sub(r"\b(\d[\d,]*k?) (?:rupaye |rupees |rs )?(?:ke andar|se kam|tak)\b", r"under \1", text)
+    text = re.sub(r"\b(?:of |in )?(\d{2}w?|xxl|xl|[sml]) (?:ki )?size\b", r"size \1", text)
+    return text
+
+
 def bounds(text):
+    text = normalize(text)
     match = BUDGET.search(text)
     if not match:
         standalone = re.fullmatch(rf"({AMOUNT})(?:\s*(?:rupees|rs|inr))?[.!?]?", text.strip(), re.I)
@@ -69,14 +83,14 @@ CATALOG_REQUEST = re.compile(
 ITEM = re.compile(
     r"(?:(?:a|an|some|any|the) )?(?:(?P<cheap>cheapest) )?"
     r"(?:(?P<color>blue|black|white|red|grey|gray|green|pink|navy|brown|purple|yellow) )?"
-    r"(?P<item>shirts?|t-shirts?|hoodies?|jeans|pants|trousers|jackets?|shoes|sneakers|"
+    r"(?P<item>shirts?|t-shirts?|hoodies?|jeans|pants?|trousers|jackets?|shoes|sneakers|"
     r"bags?|backpacks?|headphones|earbuds|smartwatches|smartwatch|phones?|mobiles?|"
     r"laptops?|keyboards?|monitors?|whey protein|protein powder|creatine|pre-workout)"
-    r"(?: (?:in )?size (?P<size>xxl|xl|[sml]|\d{2}w))?", re.I)
+    r"(?: (?:in )?size (?P<size>xxl|xl|[sml]|\d{2}w?))?", re.I)
 
 
 def catalog_request(text):
-    body = " ".join(text.lower().rstrip("?! .").split())
+    body = normalize(text)
     body = CATALOG_REQUEST.sub("", body, count=1)
     budget = BUDGET.search(body)
     if budget and budget.end() == len(body):
@@ -89,21 +103,64 @@ def catalog_request(text):
         item = "smartwatch"
     elif item not in {"jeans", "pants", "trousers", "shoes", "sneakers", "headphones", "earbuds"}:
         item = item.removesuffix("s")
+    if item == "pant":
+        item = "pants"
     return ProductSearchQuery(product_type=item, color=match["color"],
                               size=match["size"].upper() if match["size"] else None,
                               cheapest=bool(match["cheap"]))
 
 
+COLOR = r"black|blue|navy|green|grey|gray|white|red|brown|pink|purple|yellow|charcoal|indigo|burgundy|olive|beige|orange|sage"
+SIZE = r"xxxl|xxl|xl|xs|[sml]|\d{1,2}w?"
+
+
+def refinement(text, previous):
+    """Only consume a whole filter update. Never route mixed support commands as edits."""
+    if not previous or not (previous.get("product_type") or previous.get("category")):
+        return None
+    old = ProductSearchQuery.model_validate(previous)
+    body = normalize(text)
+    if body in {"any size", "all sizes"}:
+        old.size = None
+        return old
+    if body in {"any price", "no budget", "remove budget"}:
+        old.min_price = old.max_price = None
+        return old
+    if CHEAPEST.fullmatch(body):
+        if body == "show the cheapest options":
+            old.min_price = old.max_price = None
+        old.cheapest = True
+        return old
+    if ANY.fullmatch(body):
+        return old
+    limits = bounds(body)
+    if limits:
+        match = BUDGET.search(body)
+        body = (body[:match.start()] + " " + body[match.end():]).strip() if match else ""
+        old.min_price, old.max_price = limits
+    body = re.sub(r"^(?:show(?: me)?|change (?:it|the colou?r) to|in|only|try) ", "", body)
+    body = re.sub(r" (?:instead|please|ones?|only)$", "", body)
+    body = re.sub(r"\b(?:and|in|of)\b", " ", body).strip(" ,")
+    size = re.search(rf"\b(?:size|waist) (?:to )?({SIZE})\b", body)
+    if size:
+        old.size = size[1].upper()
+        body = (body[:size.start()] + body[size.end():]).strip(" ,")
+    color = re.fullmatch(rf"(?:colou?r )?({COLOR}|any)(?: colou?r)?", body)
+    if color or size:
+        # Older model-parsed searches can contain redundant colour and size keywords.
+        old.keywords = []
+    if color:
+        old.color = None if color[1] == "any" else color[1]
+    elif body or not (size or limits):
+        return None
+    return old
+
+
 def direct_query(text, previous=None):
-    text = text.strip()
+    text = normalize(text)
     limits = bounds(text)
-    cue = BUDGET.fullmatch(text.rstrip("?! ."))
-    if previous and (ANY.fullmatch(text) or CHEAPEST.fullmatch(text) or cue or
-                     re.fullmatch(rf"{AMOUNT}(?:\s*rupees)?", text, re.I)):
-        query = ProductSearchQuery.model_validate(previous)
-        if CHEAPEST.fullmatch(text):
-            query.min_price = query.max_price = None
-            query.cheapest = True
+    query = refinement(text, previous)
+    if query:
         query.needs_clarification = False
         query.clarifying_question = None
     elif GAIN.search(text) and not EXCLUDE.search(text):
@@ -117,6 +174,10 @@ def direct_query(text, previous=None):
         query = catalog_request(text)
         if query is None:
             return None
+        if previous and query.product_type == previous.get("product_type"):
+            query.color = query.color or previous.get("color")
+            query.size = query.size or previous.get("size")
+            query.min_price, query.max_price = previous.get("min_price"), previous.get("max_price")
     if limits:
         query.min_price, query.max_price = limits
     return query
@@ -126,6 +187,7 @@ def describe(query, matches, lowest=None, message=""):
     label = query.product_type or query.category or "products"
     if label == "Workout Supplements":
         label = "gym supplements"
+    label = " ".join(part for part in [query.color, label, f"in size {query.size}" if query.size else None] if part)
     low, high = query.min_price, query.max_price
     price = ""
     if low is not None and high is not None:
@@ -142,6 +204,8 @@ def describe(query, matches, lowest=None, message=""):
                         "or say “show the cheapest options”.", ["Show the cheapest options"])
             return (f"I couldn’t find any {label}{price}. The lowest in-stock price is {inr(lowest)}. "
                     "Would you like to see the cheapest options?", ["Show the cheapest options"])
+        if price and (query.color or query.size):
+            return (f"I couldn’t find any {label}{price}. Would you like to try another colour or size?", [])
         if price:
             return (f"I couldn’t find any {label}{price}. Would you like to see the lowest-priced options instead?",
                     ["Show the cheapest options"])
@@ -160,6 +224,9 @@ def describe(query, matches, lowest=None, message=""):
         intro = "Here are some in-stock whey protein options"
     reply = intro + price + ":\n" + "\n".join(lines)
     if not any(m["availability_status"] == "available" for m in matches):
+        if all(m["availability_status"] == "partial_match" for m in matches):
+            reply = f"No exact match for {label}{price}. Closest alternative:\n" + "\n".join(lines)
+            return reply + "\n\nWould you like to try another colour or size?", []
         return reply + "\n\nWould you like to broaden your search?", []
     if GAIN.search(message) and not EXCLUDE.search(message):
         reply += ("\n\nFor gradual weight gain, try adding a snack between meals, such as a banana "

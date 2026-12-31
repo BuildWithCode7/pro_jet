@@ -214,6 +214,10 @@ async def test_widget_order_number_and_cancellation(test_db, monkeypatch):
             return data
 
         assert (await send(ref.lower()))["order_info"]["status"] == before
+        assert (await send("track it"))["order_info"]["order_number"] == ref
+        assert f"confirm cancel {ref}" in (await send("cancel it"))["reply"]
+        await test_db.refresh(order)
+        assert order.status == before
         assert (await send("i want to cancel order"))["status"] == "awaiting_clarification"
         assert f"confirm cancel {ref}" in (await send(ref))["reply"]
         await test_db.refresh(order)

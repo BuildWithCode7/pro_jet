@@ -350,6 +350,7 @@ async def search_store_inventory(
     organization_id: str | uuid.UUID,
     query: ProductSearchQuery,
     limit: int = 8,
+    chat_results: bool = False,
 ) -> dict[str, Any]:
     """Search live ShopSphere inventory and report stock and variant availability."""
     org_uuid = uuid.UUID(str(organization_id))
@@ -370,9 +371,26 @@ async def search_store_inventory(
             scored.append(evaluated)
 
     scored.sort(key=lambda pair: (pair[0], pair[1]["rating"]), reverse=True)
+    if chat_results and query.size:
+        scored = [(score, item) for score, item in scored
+                  if not any(attr.startswith("Size") for attr in item["missing_attributes"])]
     if query.cheapest:
         scored.sort(key=lambda pair: pair[1]["price"])
-    top_items = [item for _, item in scored[:limit]]
+    available = [item for _, item in scored if item["availability_status"] == "available"]
+    if not chat_results:
+        top_items = [item for _, item in scored[:limit]]
+    elif available:
+        top_items = available[:limit]
+    elif scored and query.color and scored[0][1]["availability_status"] == "partial_match":
+        # Prefer a single nearby shade over a list of unrelated colours.
+        shades = {"black": ("charcoal", "graphite"), "blue": ("navy", "indigo"),
+                  "white": ("ivory", "cream"), "red": ("burgundy", "maroon")}
+        nearby = shades.get(query.color.lower(), ())
+        alternatives = [item for _, item in scored if item["availability_status"] == "partial_match"
+                        and any(shade in item["title"].lower() for shade in nearby)]
+        top_items = alternatives[:1] or ([scored[0][1]] if not nearby else [])
+    else:
+        top_items = [item for _, item in scored[:limit]]
 
     lowest = None
     if not top_items and query.max_price is not None:

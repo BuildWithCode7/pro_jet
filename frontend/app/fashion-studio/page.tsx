@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useStore } from "@/components/StoreContext";
 import { fetchJson, Product } from "@/lib/api";
 import { inr } from "@/lib/money";
-import { tryOn } from "@/lib/tryOn";
+import { tryOn, PreviewCache, type PreviewMode } from "@/lib/tryOn";
 
 type Look = [Product, Product];
 const field = "rounded-xl border border-slate-300 bg-white p-3 text-sm";
@@ -34,6 +34,10 @@ export default function Studio() {
   const [original, setOriginal] = useState("");
   const [preview, setPreview] = useState("");
   const [consent, setConsent] = useState(false);
+  const [cache] = useState(() => new PreviewCache());
+  const [mode, setMode] = useState<PreviewMode>("outfit");
+  const [local, setLocal] = useState(true);
+  const [fast, setFast] = useState(true);
   const [progress, setProgress] = useState("");
   const [notice, setNotice] = useState("");
   const pending = useRef<AbortController>();
@@ -47,12 +51,12 @@ export default function Studio() {
     setProgress(""); setPreview(""); setNotice("");
   }
 
-  async function find() {
+  async function find(filters = {prompt, size, waist, keep}) {
     search.current?.abort();
     const controller = search.current = new AbortController();
     reset(); setSearching(true); setError(""); setLooks([]); setIndex(0);
     try {
-      const params = new URLSearchParams({prompt, size, waist, keep});
+      const params = new URLSearchParams(filters);
       const results = await fetchJson<Look[]>("/store/outfits?" + params, {signal: controller.signal});
       if (!controller.signal.aborted) setLooks(results);
     } catch {
@@ -63,7 +67,13 @@ export default function Studio() {
   }
 
   useEffect(() => {
-    void find();
+    const params = new URLSearchParams(window.location.search);
+    const initial = {
+      prompt: "", keep: params.get("keep") || "",
+      size: params.get("size") || "", waist: params.get("waist") || "",
+    };
+    setKeep(initial.keep); setSize(initial.size); setWaist(initial.waist);
+    void find(initial);
     return () => { search.current?.abort(); pending.current?.abort(); };
   }, []);
 
@@ -75,14 +85,19 @@ export default function Studio() {
       if (pending.current === controller) {
         controller.abort(); setProgress(""); setNotice("Preview timed out. Try again later.");
       }
-    }, 300000);
+    }, local ? 1800000 : 300000);
     try {
       const url = await tryOn(file, [look[1].image_url, look[0].image_url],
-        s => { if (!controller.signal.aborted) setProgress(s); }, controller.signal);
+        s => { if (!controller.signal.aborted) setProgress(s); }, controller.signal, cache, mode, fast, local);
       if (controller.signal.aborted) URL.revokeObjectURL(url);
       else setPreview(url);
-    } catch {
-      if (!controller.signal.aborted) setNotice("Preview failed. Check your photo or retry when the free GPU is available.");
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        setNotice(local ? (error instanceof Error ? error.message : "Local preview failed.")
+          : error instanceof Error && error.message === "GPU queue unavailable"
+          ? "The free GPU service declined this request. Its quota may be exhausted. Try again later."
+          : "Preview failed. Check your photo and connection, then try again.");
+      }
     } finally {
       clearTimeout(timer);
       if (pending.current === controller) setProgress("");
@@ -137,7 +152,7 @@ export default function Studio() {
           <figure className="flex-1" key={i}><img src={src} className="max-h-96 w-full object-contain" alt={i ? "AI preview" : "Original"}/>
           <figcaption className="text-center text-xs">{i ? "AI preview" : "Original"}</figcaption></figure>)}</div>}
         {file ? <button className="text-sm font-bold text-blue-700" onClick={() => {
-          reset(); setOriginal(""); setFile(undefined); setConsent(false);
+          reset(); cache.clear(); setOriginal(""); setFile(undefined); setConsent(false);
         }}>Remove local photo and preview</button> :
         <input className="w-full text-sm" type="file" accept="image/jpeg,image/png" onChange={e => {
           const f = e.target.files?.[0];
@@ -147,13 +162,35 @@ export default function Studio() {
           }
           reset(); setFile(f); setOriginal(URL.createObjectURL(f));
         }}/>}
+        <label className="block text-sm font-semibold">Process photo on
+          <select className={field + " mt-1 w-full"} value={local ? "local" : "cloud"}
+            onChange={e => { reset(); cache.clear(); setConsent(false); setLocal(e.target.value === "local"); }}>
+            <option value="local">This computer · Intel Arc GPU</option>
+            <option value="cloud">Cloud · Public FASHN demo</option>
+          </select>
+        </label>
         <label className="flex items-start gap-3 text-sm"><input className="mt-1" type="checkbox" checked={consent}
-          onChange={e => {setConsent(e.target.checked); reset();}}/>
-          I’m 18+ and agree to send my photo and intermediate preview to the public FASHN demo on Hugging Face. The service may retain files or make them accessible by link. Use a non-sensitive photo.</label>
+          onChange={e => {setConsent(e.target.checked); reset(); cache.clear();}}/>
+          {local ? "I’m 18+ and agree to process my photo on this computer. No photo is sent to the public demo."
+            : "I’m 18+ and agree to send my photo and intermediate preview to the public FASHN demo on Hugging Face. The service may retain files or make them accessible by link. Use a non-sensitive photo."}</label>
+        <div className="flex flex-wrap gap-2">
+          <select aria-label="Garments to preview" className={field} value={mode}
+            onChange={e => { reset(); setMode(e.target.value as PreviewMode); }}>
+            <option value="outfit">Full outfit</option>
+            <option value="tops">Top only</option>
+            <option value="bottoms">Jeans only</option>
+          </select>
+          <select aria-label="Preview quality" className={field} value={fast ? "fast" : "detail"}
+            onChange={e => { reset(); setFast(e.target.value === "fast"); }}>
+            <option value="fast">Fast preview</option>
+            <option value="detail">High detail</option>
+          </select>
+        </div>
+        <p className="text-xs text-slate-600">One item takes one generation. A full outfit takes two. Changing just the top reuses your jeans preview.</p>
         {progress ? <button className={action} onClick={reset}>Stop waiting</button> :
-          <button className={action} disabled={!file || !consent} onClick={generate}>Try on this look</button>}
+          <button className={action} disabled={!file || !consent} onClick={generate}>{mode === "outfit" ? "Try on this look" : mode === "tops" ? "Try on top" : "Try on jeans"}</button>}
         <p role="status" className="text-sm">{progress || notice}</p>
-        <p className="text-xs text-slate-500">Free shared GPU · Availability varies. Generated images may change details and cannot predict fit. <a className="underline" href="https://huggingface.co/spaces/fashn-ai/fashn-vton-1.5" target="_blank" rel="noreferrer">FASHN VTON 1.5 demo</a></p>
+        {local ? <p className="text-xs text-slate-500">Local previews use shared system memory. Fast preview uses a lower resolution. Results cannot predict fit.</p> : <p className="text-xs text-slate-500">Free shared GPU · Availability varies. Generated images may change details and cannot predict fit. <a className="underline" href="https://huggingface.co/spaces/fashn-ai/fashn-vton-1.5" target="_blank" rel="noreferrer">FASHN VTON 1.5 demo</a></p>}
       </section>
     </div>}
   </div>;

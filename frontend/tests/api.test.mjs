@@ -43,7 +43,7 @@ test("product cards replace repeated listings and precede the question", () => {
 });
 
 test("trial room sends jeans first and uses their result for the shirt", async t => {
-  const { tryOn } = await import("../lib/tryOn.ts");
+  const { tryOn, PreviewCache } = await import("../lib/tryOn.ts");
   const host = "https://fashn-ai-fashn-vton-1-5.hf.space";
   const image = new Blob(["photo"], {type: "image/jpeg"});
   globalThis.createImageBitmap = async () => ({width: 40, height: 70, close() {}});
@@ -60,7 +60,7 @@ test("trial room sends jeans first and uses their result for the shirt", async t
     if (url.endsWith("/upload")) return Response.json(["file" + ++uploads]);
     if (url.endsWith("/call/try_on")) {
       const {data} = JSON.parse(options.body);
-      calls.push([data[0].path, data[1].path, data[2], data[3]]);
+      calls.push([data[0].path, data[1].path, data[2], data[3], data[4]]);
       return Response.json({event_id: "job"});
     }
     if (url.endsWith("/job")) return new Response(
@@ -68,9 +68,61 @@ test("trial room sends jeans first and uses their result for the shirt", async t
     assert.equal(url, host + "/preview");
     return new Response(image);
   });
-  const result = await tryOn(image, ["/products/jeans.jpg", "/products/shirt.jpg"],
-    () => {}, new AbortController().signal);
-  URL.revokeObjectURL(result);
-  assert.deepEqual(calls, [["file1", "file2", "bottoms", "flat-lay"],
-                           ["file3", "file4", "tops", "flat-lay"]]);
+  const cache = new PreviewCache();
+  async function preview(top, mode = "outfit", fast = true, photo = image) {
+    const result = await tryOn(photo, ["/products/jeans.jpg", "/products/" + top + ".jpg"],
+      () => {}, new AbortController().signal, cache, mode, fast, false);
+    URL.revokeObjectURL(result);
+  }
+  await preview("shirt");
+  assert.deepEqual(calls, [["file1", "file2", "bottoms", "flat-lay", 20],
+                           ["file4", "file3", "tops", "flat-lay", 20]]);
+  await preview("shirt");
+  await preview("shirt", "bottoms");
+  assert.equal(uploads, 4);
+  assert.equal(calls.length, 2);
+  await preview("hoodie");
+  assert.equal(calls.length, 3);
+  assert.equal(calls[2][2], "tops");
+  await preview("shirt", "tops", false);
+  assert.equal(calls.length, 4);
+  assert.equal(calls[3][4], 50);
+  await preview("shirt", "outfit", true, new Blob(["another photo"]));
+  assert.equal(calls.length, 6);
+  cache.clear();
+  await preview("shirt");
+  assert.equal(calls.length, 8);
+});
+
+test("preserve matched waist and wash when shopping from chat", async () => {
+  const { cartVariant, trialRoomLink } = await import("../lib/api.ts");
+  const item = {slug: "denim", subcategory: "Jeans & Bottoms",
+    variants: [{name: "Waist", options: ["30W", "32W"]}, {name: "Wash", options: ["Indigo", "Blue"]}],
+    matched_attributes: ["Size/Spec: 32W", "Color/Finish: Blue"]};
+  assert.equal(cartVariant(item), "32W / Blue");
+  assert.equal(trialRoomLink(item), "/fashion-studio?keep=denim&waist=32W");
+});
+
+test("Intel mode keeps both passes local even when the worker fails", async t => {
+  const {tryOn} = await import("../lib/tryOn.ts");
+  const image = new Blob(["photo"], {type:"image/jpeg"});
+  globalThis.window = {location:{hostname:"localhost"}};
+  globalThis.localStorage = {getItem: () => null};
+  globalThis.createImageBitmap = async () => ({width:32,height:48,close(){}});
+  globalThis.document = {createElement: () => ({
+    getContext: () => ({drawImage(){}}),toBlob: cb => cb(image)
+  })};
+  t.after(() => { delete globalThis.window; delete globalThis.localStorage;
+    delete globalThis.createImageBitmap; delete globalThis.document; });
+  const calls = [];
+  t.mock.method(globalThis,"fetch",async (url, opts) => {
+    assert.ok(url.startsWith("/api/v1/store/try-on/local?"));
+    calls.push(await opts.body.text());
+    return calls.length === 3 ? Response.json({detail:"Not installed"},{status:503})
+      : Response.json({image:btoa("intermediate")});
+  });
+  const run = () => tryOn(image, ["/products/jeans.jpg","/products/shirt.jpg"], () => {}, new AbortController().signal);
+  URL.revokeObjectURL(await run());
+  await assert.rejects(run(), /Not installed/);
+  assert.deepEqual(calls, ["photo","intermediate","photo"]);
 });

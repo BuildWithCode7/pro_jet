@@ -8,7 +8,7 @@ import { useState } from "react";
 import ResearchPapers, { type Paper } from "@/components/ResearchPapers";
 import Link from "next/link";
 import { Send, ShieldCheck, AlertTriangle, Sparkles, ArrowRight, ShoppingCart, PackageCheck } from "lucide-react";
-import { api, SearchMatchProduct } from "@/lib/api";
+import { api, cartVariant, trialRoomLink, SearchMatchProduct } from "@/lib/api";
 import { useStore } from "@/components/StoreContext";
 
 interface ChatTurn {
@@ -205,6 +205,11 @@ export default function LiveChatPortalPage() {
                             <Link href={`/products/${p.slug}`} className="font-bold text-slate-900 hover:text-amber-700 line-clamp-2 text-[11px]">
                               {p.title}
                             </Link>
+                            {p.availability_status === "partial_match" && (
+                              <p className="text-[11px] font-semibold text-amber-800">
+                                Alternative · Missing {p.missing_attributes.join(", ")}
+                              </p>
+                            )}
                             <p className="font-mono text-[10px] text-slate-400 mt-0.5">{p.sku}</p>
                             <div className="flex items-center space-x-2 mt-1">
                               <span className="font-black text-slate-950">{inr(p.price)}</span>
@@ -215,10 +220,12 @@ export default function LiveChatPortalPage() {
                             </div>
                           </div>
                         </div>
+                        {trialRoomLink(p) && <Link href={trialRoomLink(p)!}
+                          className="block text-center text-xs text-blue-700 font-semibold">Build a look with this item</Link>}
                         <button
                           type="button"
                           disabled={p.stock_qty <= 0}
-                          onClick={() => addToCart(p, undefined, 1, true)}
+                          onClick={() => addToCart(p, cartVariant(p), 1, true)}
                           className="w-full py-1.5 rounded-lg bg-amber-400 hover:bg-amber-500 disabled:bg-slate-200 text-slate-950 font-bold text-[11px] flex items-center justify-center space-x-1"
                         >
                           <ShoppingCart className="w-3 h-3" />

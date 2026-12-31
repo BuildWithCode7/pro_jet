@@ -7,8 +7,8 @@ import { inr } from "@/lib/money";
 import { useState } from "react";
 import ResearchPapers, { type Paper } from "@/components/ResearchPapers";
 import Link from "next/link";
-import { MessageSquare, X, Send, ShieldCheck, AlertTriangle, ShoppingCart, Sparkles } from "lucide-react";
-import { api, SearchMatchProduct } from "@/lib/api";
+import { MessageSquare, X, Send, ShieldCheck, AlertTriangle, ShoppingCart, Sparkles, Shirt } from "lucide-react";
+import { api, cartVariant, trialRoomLink, SearchMatchProduct } from "@/lib/api";
 import { useStore } from "@/components/StoreContext";
 
 interface ChatMsg {
@@ -80,16 +80,24 @@ export default function ChatWidget() {
   return (
     <div className="fixed bottom-5 right-5 z-50">
       {open ? (
-        <div className="w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden max-h-[540px]">
-          <div className="bg-slate-900 text-white px-4 py-3 flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <Sparkles className="w-4 h-4 text-amber-400" />
+        <div className="w-80 sm:w-96 max-w-[calc(100vw-2rem)] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden max-h-[540px]">
+          <div className="bg-slate-900 text-white px-2 sm:px-3 py-3 flex items-center gap-2">
+            <div className="flex min-w-0 flex-1 items-center sm:gap-2">
+              <Sparkles className="hidden sm:block w-4 h-4 shrink-0 text-amber-400" />
               <div>
                 <div className="text-xs font-bold">ShopSphere AI Assistant</div>
                 <div className="text-[10px] text-slate-300">Product Search Agent + Support Help</div>
               </div>
             </div>
-            <button onClick={() => setOpen(false)} className="text-slate-300 hover:text-white">
+            <Link
+              href="/fashion-studio"
+              onClick={() => setOpen(false)}
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-amber-400 px-2 py-2 text-[10px] sm:text-[11px] font-bold text-slate-950 hover:bg-amber-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              <Shirt aria-hidden="true" className="hidden sm:block h-3.5 w-3.5" />
+              Virtual Try-On
+            </Link>
+            <button aria-label="Close chat" onClick={() => setOpen(false)} className="shrink-0 p-1 text-slate-300 hover:text-white">
               <X className="w-4 h-4" />
             </button>
           </div>
@@ -126,6 +134,11 @@ export default function ChatWidget() {
                             />
                             <div className="min-w-0">
                               <p className="font-semibold text-[11px] text-slate-900 truncate">{p.title}</p>
+                            {p.availability_status === "partial_match" && (
+                              <p className="text-[11px] font-semibold text-amber-800">
+                                Alternative · Missing {p.missing_attributes.join(", ")}
+                              </p>
+                            )}
                               <p className="text-[10px] text-slate-600">
                                 <strong>{inr(p.price)}</strong> &bull;{" "}
                                 <span className={p.stock_qty > 0 ? "text-emerald-700 font-bold" : "text-red-600"}>
@@ -134,10 +147,12 @@ export default function ChatWidget() {
                               </p>
                             </div>
                           </Link>
+                          {trialRoomLink(p) && <Link href={trialRoomLink(p)!} onClick={() => setOpen(false)}
+                            className="text-[10px] text-blue-700 font-semibold">Try on</Link>}
                           <button
                             type="button"
                             disabled={p.stock_qty <= 0}
-                            onClick={() => addToCart(p, undefined, 1, false)}
+                            onClick={() => addToCart(p, cartVariant(p), 1, false)}
                             className="p-1.5 rounded bg-amber-400 hover:bg-amber-500 disabled:bg-slate-200 text-slate-950 shrink-0"
                             title="Add to Cart"
                           >

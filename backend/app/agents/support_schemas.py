@@ -17,6 +17,7 @@ class TicketTriage(BaseModel):
     summary: str = ""
     is_product_search: bool = False
     product_filters: ProductSearchQuery | None = None
+    refines_previous_search: bool = False
     is_order_request: bool = False
     is_return_request: bool = False
     needs_clarification: bool = False

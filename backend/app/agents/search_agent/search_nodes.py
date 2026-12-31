@@ -87,13 +87,27 @@ class SearchNodes:
         parsed = direct_query(user_query, state.get("parsed_query"))
         if parsed is None:
             filters = state.get("triage_filters")
-            if filters and (filters.get("product_type") or filters.get("category")):
+            previous = state.get("parsed_query") or {}
+            refining = state.get("refinement") and (previous.get("product_type") or previous.get("category"))
+            if filters and (refining or filters.get("product_type") or filters.get("category")):
                 parsed = ProductSearchQuery.model_validate(filters)
             else:
                 parsed = await self.llm.generate_structured(prompt, ProductSearchQuery)
             limits = bounds(user_query)
-            if limits is not None:
-                parsed.min_price, parsed.max_price = limits
+            # Only customer-supplied amounts are trusted. A model can confuse INR with USD.
+            if refining:
+                merged = ProductSearchQuery.model_validate(previous)
+                for field in ("color", "size", "brand", "flavor_or_edition"):
+                    if getattr(parsed, field):
+                        setattr(merged, field, getattr(parsed, field))
+                merged.in_stock_only |= parsed.in_stock_only
+                merged.cheapest |= parsed.cheapest
+                merged.keywords = parsed.keywords or merged.keywords
+                parsed = merged
+                if limits:
+                    parsed.min_price, parsed.max_price = limits
+            else:
+                parsed.min_price, parsed.max_price = limits or (None, None)
             if parsed.product_type or parsed.category:
                 parsed.needs_clarification = False
                 parsed.clarifying_question = None
@@ -129,6 +143,7 @@ class SearchNodes:
             organization_id=state["organization_id"],
             query=query_obj,
             limit=state.get("result_limit", 8),
+            chat_results=state.get("chat_results", False),
         )
 
         observability.log_workflow_step(

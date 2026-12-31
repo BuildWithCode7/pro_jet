@@ -6,6 +6,20 @@ REFERENCE = r"ORD-\d{4}-[A-Z0-9]+"
 ASK_NUMBER = "Which order would you like to cancel? Send its order number from My Orders."
 
 
+def order_followup(message: str, reference: str) -> str:
+    """Resolve explicit references only. Never synthesize a confirmation."""
+    text = message.lower().strip(" !?.")
+    if not re.fullmatch(REFERENCE, reference):
+        return message
+    if text in {"track it", "where is it", "track that order", "what is its status"}:
+        return f"track {reference}"
+    if text in {"cancel it", "cancel that order", "cancel this order"}:
+        return f"cancel {reference}"
+    if text in {"can i return it", "is it returnable", "can i return this order"}:
+        return f"Is order {reference} eligible for return?"
+    return message
+
+
 def order_command(message: str) -> OrderQuery | None:
     text = message.strip().rstrip(".!?").strip()
     tracking = re.fullmatch(rf"(?:(?:track|check|status of)(?: my)?(?: order)?\s+)?#?({REFERENCE})", text, re.I)
